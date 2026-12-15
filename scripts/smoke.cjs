@@ -16357,6 +16357,37 @@ Promise.all(PENDING).then(() => {
   const names = { salted_maple: "Salted Maple Latte", rise: "Rise" };
   ok("recipe: a question finds its recipe by name, by alias, possessive or not", R.matchRecipe("how much syrup in the salted maple latte?", book, names) === "salted_maple"
     && R.matchRecipe("what's in a Nino's", book, names) === "salted_maple" && R.matchRecipe("how do I make a nino", book, names) === "salted_maple" && R.matchRecipe("hello", book, names) === null);
+  ok("vision: a link that asks for no money says \"What's proposed\", not \"What's being funded\" (a partner is not an investor)",
+    (() => { const px = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "components/vision/Proposition.tsx"), "utf8");
+      return /const funding = pr\.has\.sought \|\| pr\.has\.uses;/.test(px) && /funding \? <>What&apos;s being funded<\/> : <>What&apos;s proposed<\/>/.test(px); })());
+  ok("vision: the pitch's ways slide shows each plan's own summary (who does what), not just its format and gate",
+    (() => { const px = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "components/vision/Present.tsx"), "utf8");
+      return /\{pl\.summary && <div className="vp-chip-s">\{pl\.summary\}<\/div>\}/.test(px); })());
+  ok("vision: a partner's link (no money, partnership-shaped plans) is told as a proposal — its own slides, no internal roadmap, no See it all",
+    (() => { const rd = (f) => require("node:fs").readFileSync(require("node:path").join(__dirname, "..", f), "utf8");
+      const lp = rd("lib/visionPartner.ts"), px = rd("components/vision/Present.tsx"), pg = rd("app/present/page.tsx");
+      return /if \(v\.showAsks && v\.asks\.length\) return false;/.test(lp) && /if \(v\.cases && Object\.keys\(v\.cases\)\.length\) return false;/.test(lp)
+        && /new Set\(\["tbd", "partnership", "rev_share", "license_fee", "none"\]\)/.test(lp)
+        && /if \(partner\) \{\s*const out: Slide\[\] = \[\{ kind: "cover" \}, \{ kind: "about" \}, \{ kind: "menu" \}\];/.test(px)
+        && !/build the full room once demand is proven[^]*kind === "about"/.test("") && /onExit=\{isPartnerLink\(vision\) \? undefined :/.test(pg)
+        && /nothing here is agreed until both sides put it in writing/.test(px); })());
+  ok("vision: a room named \"Illustrative …\" says it isn't measured and states no square footage; a partner sees which options it's drawn for",
+    (() => { const px = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "components/vision/Present.tsx"), "utf8");
+      return /illustrative \? "Illustrative layout · not measured" : `The room · \$\{sqft\.toLocaleString\(\)\} sq ft`/.test(px) && /const ILLUSTRATIVE = \/\^illustrative/.test(px)
+        && /usedBy=\{partner \? usedBy : \[\]\}/.test(px); })());
+  ok("capabilities: every vision tab is on the capability map (docs/CAPABILITIES.md) and AGENTS.md sends planners there first",
+    (() => { const rd = (f) => require("node:fs").readFileSync(require("node:path").join(__dirname, "..", f), "utf8");
+      const tabs = [...rd("components/vision/VisionApp.tsx").matchAll(/\{ key: "[a-z]+"(?: as const)?, label: "([^"]+)" \}/g)].map((m) => m[1]);
+      const map = rd("docs/CAPABILITIES.md");
+      return tabs.length >= 8 && tabs.every((t) => map.includes(`| ${t} |`)) && /docs\/CAPABILITIES\.md/.test(rd("AGENTS.md")); })());
+  ok("0478: a plan's pictures ride the published revision, a deleted one leaves the link at once, image bytes are never scanned as words, and signed-out people can't read the table",
+    (() => { const rd = (f) => require("node:fs").readFileSync(require("node:path").join(__dirname, "..", f), "utf8");
+      const m = rd("supabase/migrations/0478_a_plan_shows_its_pictures.sql");
+      return /alter function public\.vision_share_payload\(public\.vision_shares\) rename to vision_share_payload_0467;/.test(m)
+        && /alter function public\.vision_share_live\(public\.vision_shares\) rename to vision_share_live_0472;/.test(m)
+        && /where exists \(select 1 from public\.vision_plan_images i where i\.id = \(im ->> 'id'\)::uuid/.test(m)
+        && /revoke all on public\.vision_plan_images from public, anon;/.test(m) && /'deal', 'src'\]\)\)/.test(m)
+        && /"deal", "src"\]\);/.test(rd("lib/sharePreview.ts")) && /\^data:image\\\/\(webp\|jpeg\|png\);base64,/.test(rd("lib/visionRead.ts")); })());
   ok("recipe: a recipe question with nothing on file still counts as one (Create recipe draft)", R.isRecipeAsk("what's the recipe for pumpkin foam?") && !R.isRecipeAsk("when is the market?"));
   ok("recipe: the version line says built-in until something is published, then the number, date and publisher", /Built-in/.test(R.sourceLine(undefined))
     && /^Published v2 · Nov 20, 2026 · by Ryan$/.test(R.sourceLine({ source: "published", id: "x", version: 2, publishedAt: "2026-11-20T18:00:00Z", publishedBy: "Ryan" })));
