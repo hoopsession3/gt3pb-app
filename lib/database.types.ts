@@ -12602,6 +12602,53 @@ export type Database = {
           },
         ]
       }
+      vision_plan_images: {
+        Row: {
+          id: string
+          tenant_id: string | null
+          plan_id: string
+          kind: string
+          caption: string | null
+          label: string
+          data_url: string
+          sort: number
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id?: string | null
+          plan_id: string
+          kind: string
+          caption?: string | null
+          label: string
+          data_url: string
+          sort?: number
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string | null
+          plan_id?: string
+          kind?: string
+          caption?: string | null
+          label?: string
+          data_url?: string
+          sort?: number
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vision_plan_images_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "vision_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       vision_plan_needs: {
         Row: {
           id: string
