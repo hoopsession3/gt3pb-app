@@ -73,11 +73,16 @@ const migs = readdirSync(join(ROOT, "supabase/migrations")).filter((f) => f.ends
 // vision_share_payload, and 0467/0468 redefine the door — the checks follow what a link actually sends, wherever it's built).
 const latest = (name) => { const f = migs.filter((m) => new RegExp(`create or replace function public\\.${name}\\(`).test(read(`supabase/migrations/${m}`))).at(-1); if (!f) return { file: null, body: "" };
   const src = read(`supabase/migrations/${f}`); const i = src.lastIndexOf(`create or replace function public.${name}(`); return { file: f, src, body: src.slice(i, src.indexOf("$$;", src.indexOf("$$", i) + 2)) }; };
-const door = latest("vision_shared"), payload = latest("vision_share_payload");
+// 0478 wraps vision_share_payload (renamed _0467) and vision_share_live (renamed _0472) to add pictures: the allow-lists and
+// gates the checks read are the wrapped definitions, so a wrapper's body is followed to the function it wraps.
+const wrapped = (name) => { const w = latest(name); const m = /public\.(vision_share_\w+_04\d\d)\(s\)/.exec(w.body); if (!m) return w;
+  const inner = migs.filter((f) => new RegExp(`create or replace function public\\.${name}\\(`).test(read(`supabase/migrations/${f}`)) && f < w.file).at(-1);
+  const src = read(`supabase/migrations/${inner}`); const i = src.lastIndexOf(`create or replace function public.${name}(`); return { file: inner, src, body: w.body + src.slice(i, src.indexOf("$$;", src.indexOf("$$", i) + 2)) }; };
+const door = latest("vision_shared"), payload = wrapped("vision_share_payload");
 const last = door.file;
 // IMS8 P5 (0472): the door sends the published revision — vision_share_payload's own output, stored when reviewed — behind
 // vision_share_live's gates; both bodies are what a link sends.
-const fn = door.body + (/vision_share_(payload|live)\(/.test(door.body) ? payload.body + latest("vision_share_live").body : "");
+const fn = door.body + (/vision_share_(payload|live)\(/.test(door.body) ? payload.body + wrapped("vision_share_live").body : "");
 const sqlAll = ["vision_share_keep", "vision_share_list", "vision_share_scenario", "vision_share_baseline"].map((n) => latest(n).body).join("\n") + "\n" + (latest("vision_share_baseline").src ?? "");
 ok(`the share function (its latest, ${last}) reads no recipe, library, research draft, Standard or AI table`, !/food_recipes|std_|academy|ai_usage|vision_plan_money\b|alerts/.test(fn), (fn.match(/food_recipes|std_\w+|academy\w*|ai_usage|vision_plan_money\b|alerts/g) ?? []));
 ok("…its research is accepted findings only, as pinned", /r\.status = 'accepted' and r\.retrieved_at <= s\.pinned_at/.test(fn));
