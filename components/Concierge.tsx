@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Sheet from "./Sheet";
 import Prose from "./Prose";
 import Gt3Mark from "./Gt3Mark";
 import Icon from "./Icon";
 import { apiUrl } from "@/lib/native";
+import { GUEST_CHAT, aiWho, consentKey } from "@/lib/aiDisclosure";
 
 
 // GUEST CONCIERGE — a friendly floating host on the customer app. Answers menu/visit/booking/
@@ -15,6 +16,9 @@ import { apiUrl } from "@/lib/native";
 
 type Msg = { role: "user" | "assistant"; content: string };
 const GREETING = "Hey — I'm the GT3 concierge. Ask me what's good to order, where the truck is, or how to book us for an event.";
+const AI_OK = consentKey(GUEST_CHAT);
+const readAiOk = () => { try { return localStorage.getItem(AI_OK) === "1"; } catch { return false; } };
+const onAiOk = (cb: () => void) => { window.addEventListener("storage", cb); return () => window.removeEventListener("storage", cb); };
 const CHIPS = ["What should I get before a workout?", "Where's the truck right now?", "Book the truck for my event", "How does membership work?"];
 
 /** The concierge's conversation, in the house sheet. Its own state: the rail's tab (in the frame) and the
@@ -23,13 +27,19 @@ export function ConciergeChat({ open, onClose }: { open: boolean; onClose: () =>
   const [msgs, setMsgs] = useState<Msg[]>([{ role: "assistant", content: GREETING }]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  // APPLE 5.1.2(i) (third-party AI): before anything typed here leaves the phone, the guest is told it goes to Anthropic
+  // and says yes — once, remembered on this device (a cleared or blocked store asks again; never assumed).
+  const stored = useSyncExternalStore(onAiOk, readAiOk, () => false);   // false on the server and before hydration
+  const [agreedNow, setAgreedNow] = useState(false);
+  const agreed = stored || agreedNow;
+  const agree = () => { try { localStorage.setItem(AI_OK, "1"); } catch { /* asked again next time */ } setAgreedNow(true); };
   const bodyRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight; }, [msgs, busy, open]);
 
   const send = async (text: string) => {
     const q = text.trim();
-    if (!q || busy) return;
+    if (!q || busy || !agreed) return;
     const next = [...msgs, { role: "user" as const, content: q }];
     setMsgs(next); setInput(""); setBusy(true);
     try {
@@ -52,9 +62,15 @@ export function ConciergeChat({ open, onClose }: { open: boolean; onClose: () =>
       }
       footer={
         <>
+          {!agreed && (
+            <div className="conc-foot" role="note">
+              <p className="m-0"><b>Before you ask:</b> this chat is answered by {aiWho(GUEST_CHAT)}. What you type is sent to {GUEST_CHAT.maker} to write the answer, and GT3 keeps the conversation to check its answers. Please don&apos;t type card numbers, passwords or health details. <a href="/privacy">Privacy</a></p>
+              <button type="button" className="btn-pri btn-sm mt-2" onClick={agree}>OK, continue</button>
+            </div>
+          )}
           <form className="conc-inbar" onSubmit={(e) => { e.preventDefault(); send(input); }}>
-            <input className="conc-in" enterKeyHint="send" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Type a question…" aria-label="Message" maxLength={500} />
-            <button type="submit" className="k-icon-btn pri" disabled={busy || !input.trim()} aria-label="Send">↑</button>
+            <input className="conc-in" disabled={!agreed} enterKeyHint="send" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Type a question…" aria-label="Message" maxLength={500} />
+            <button type="submit" className="k-icon-btn pri" disabled={busy || !agreed || !input.trim()} aria-label="Send">↑</button>
           </form>
           <div className="conc-foot">Answers come from our menu &amp; schedule. For allergies or medical questions, ask the crew at the window.</div>
         </>
