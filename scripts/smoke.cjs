@@ -14558,7 +14558,7 @@ ok("no status = not active", PL.planActive({ plan: "pro", billing_status: null, 
     && /We do not sell or share your SMS opt-in data or personal information with third parties for marketing purposes\./.test(priv)
     && /never shared with third parties or affiliates for marketing or promotional purposes/.test(priv)
     && ["Square", "Supabase", "Vercel", "Resend", "Twilio", "Apple", "Google", "Apliiq", "Anthropic"].every((w) => priv.includes(w))
-    && /answered by Claude, an AI model made by Anthropic/.test(priv) && /Push notifications and texts are opt-in/.test(priv) && !/each kind can be turned off where you turned it on/.test(priv));
+    && /answered by \{aiWho\(GUEST_CHAT\)\}\. Before your first message it asks your permission\./.test(priv) && /Push notifications and texts are opt-in/.test(priv) && !/each kind can be turned off where you turned it on/.test(priv));
   const tp = rd("app/texts/page.tsx");
   ok("texts: a public page shows the reviewers the box as checkout draws it, the confirming text, STOP, HELP and the contact",
     /<TextsOptInDemo \/>/.test(tp) && /\{TEXT_YES_CONFIRMATION\}/.test(tp) && /Reply <b>STOP<\/b>/.test(tp) && /Reply <b>HELP<\/b>/.test(tp) && /\{TEXTS_HELP_EMAIL\}/.test(tp)
@@ -16357,6 +16357,11 @@ Promise.all(PENDING).then(() => {
   const names = { salted_maple: "Salted Maple Latte", rise: "Rise" };
   ok("recipe: a question finds its recipe by name, by alias, possessive or not", R.matchRecipe("how much syrup in the salted maple latte?", book, names) === "salted_maple"
     && R.matchRecipe("what's in a Nino's", book, names) === "salted_maple" && R.matchRecipe("how do I make a nino", book, names) === "salted_maple" && R.matchRecipe("hello", book, names) === null);
+  ok("Apple 5.1.2(i): the guest chat says it goes to Anthropic and asks before anything is sent (send, chips and the input all wait for the yes)",
+    (() => { const c = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "components/Concierge.tsx"), "utf8");
+      const d = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "lib/aiDisclosure.ts"), "utf8");
+      return /if \(!q \|\| busy \|\| !agreed\) return;/.test(c) && /answered by \{aiWho\(GUEST_CHAT\)\}/.test(c) && /disabled=\{!agreed\}/.test(c)
+        && /const AI_OK = consentKey\(GUEST_CHAT\);/.test(c) && /maker: "Anthropic"/.test(d); })());
   ok("recipe: a recipe question with nothing on file still counts as one (Create recipe draft)", R.isRecipeAsk("what's the recipe for pumpkin foam?") && !R.isRecipeAsk("when is the market?"));
   ok("recipe: the version line says built-in until something is published, then the number, date and publisher", /Built-in/.test(R.sourceLine(undefined))
     && /^Published v2 · Nov 20, 2026 · by Ryan$/.test(R.sourceLine({ source: "published", id: "x", version: 2, publishedAt: "2026-11-20T18:00:00Z", publishedBy: "Ryan" })));
