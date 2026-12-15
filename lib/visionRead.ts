@@ -3,7 +3,7 @@
 // the store and the presenter draw them the same way.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { allowedKind, type Ask, type Item, type Layout, type Pillar, type Program } from "./vision";
-import { DEALS, FORMATS, NEED_KINDS, PLAN_STATUSES, type Dep, type Need, type Plan } from "./visionPlans";
+import { DEALS, FORMATS, NEED_KINDS, PLAN_STATUSES, type Dep, type Need, type Plan, type PlanImage } from "./visionPlans";
 import { toCase, type PlanCase } from "./visionCaseData";
 
 /** `plansReady`: 0448 is in (R53). Until it is, the plans read is absent, not failed — the roadmap and the room still
@@ -106,7 +106,7 @@ export function toVision(data: unknown): Vision {
   const cases: Record<string, PlanCase> = {};
   for (const r of j.plans ?? []) { const c = toCase(r.money as Parameters<typeof toCase>[0], r.research ?? [], r.risks ?? []); if (c) cases[String(r.id)] = c; }
   // A link reads only the plans marked to show (0448); before 0448 the door had none, and says nothing of them.
-  const plans = (j.plans ?? []).map((r) => ({ ...toPlan(r), shareable: true }));
+  const plans = (j.plans ?? []).map((r) => ({ ...toPlan(r), shareable: true, images: toImages((r as { images?: unknown }).images) }));
   return {
     label: j.label, showAsks: j.show_asks !== false, expiresAt: j.expires_at ?? null, plansReady: true,
     plans,
@@ -117,6 +117,16 @@ export function toVision(data: unknown): Vision {
     layouts: (j.layouts ?? []).map((l) => toLayout(l, (l.items ?? []).map(toItem))),
     cases,
   };
+}
+
+/** 0478: a plan's pictures as a link carries them — only an image data: URL is drawn; anything else is dropped. */
+export function toImages(v: unknown): PlanImage[] {
+  return (Array.isArray(v) ? v : []).flatMap((r) => {
+    const x = (r ?? {}) as Row; const src = typeof x.src === "string" ? x.src : "";
+    if (!/^data:image\/(webp|jpeg|png);base64,/.test(src)) return [];
+    const kind = x.kind === "photo" || x.kind === "render" ? x.kind : "concept";
+    return [{ id: String(x.id), kind, caption: (x.caption as string) || null, label: String(x.label ?? "") || "Concept", src }];
+  });
 }
 
 /** The designer's save: what changed between the room as read and the room as drawn — the deleted, then the rest upserted. */
