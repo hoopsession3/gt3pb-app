@@ -52,6 +52,9 @@ export const NEED_WORD: Record<NeedKind, string> = {
   partner: "Partner", build: "Build", other: "Other",
 };
 
+/** A plan's picture (0478). `src` is a data: URL (the image travels inside the link's published revision). */
+export type PlanImage = { id: string; kind: "concept" | "photo" | "render"; caption: string | null; label: string; src: string };
+export const IMAGE_KIND_WORD: Record<PlanImage["kind"], string> = { concept: "Concept", photo: "Photo of the space", render: "Rendered from the design" };
 export type Plan = {
   id: string; program_id: string; name: string; format: Format; phase: number; status: PlanStatus; sqft: number | null; deal: Deal;
   place: string | null; summary: string | null; why: string | null; gate: string | null; layout_id: string | null; shareable: boolean; sort: number;
@@ -61,6 +64,8 @@ export type Plan = {
   research_every_days?: number; research_last_at?: string | null;
   /** R61, 0454: who it's for, the market it serves, how it stands apart — in Ryan's words. */
   customer?: string | null; market?: string | null; positioning?: string | null;
+  /** 0478: its pictures on a link — each labelled for what it is (a concept, a photo of the space, a render of the design). */
+  images?: PlanImage[];
 };
 export type Need = { id?: string; plan_id: string; label: string; kind: NeedKind; owner: string | null; due_on: string | null; done_on: string | null; note: string | null; sort: number };
 export type Dep = { plan_id: string; needs_plan_id: string };
