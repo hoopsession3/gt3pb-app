@@ -5,6 +5,11 @@
       "file": "0474_a_customer_book_is_the_owners_and_a_wrong_link_is_counted.sql",
       "until": "the review-branch app (lib/visionRead { live: false }, ShopOrderRecord's owner/admin customer link, customers_total on Goals) is live and checked in production, and supabase/checks/ims8_0474_prepaste.sql says t on every row",
       "since": "2026-11-03"
+    },
+    {
+      "file": "0480_business_boundary.sql",
+      "until": "the owner approves applying it after reading the tenant-boundary assessment, and every row of supabase/checks/0480_prepaste.sql (read-only, run in the SQL editor) says t",
+      "since": "2026-12-16"
     }
   ]
 }
