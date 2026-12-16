@@ -1,0 +1,49 @@
+# APP STORE SCREENSHOTS — generated from the live public screens, then published to the version
+# being prepared in App Store Connect. Run by hand: Actions → "App Store screenshots" → Run workflow.
+#   publish unticked (default)  capture + compose, keep the PNGs as the run's artifact, and a dry-run
+#                               read of App Store Connect. Nothing in App Store Connect changes.
+#   publish ticked              the same, then replace the set's screenshots in order.
+# Only main may publish. Uses the same ASC_* secrets as ios.yml; nothing new is stored.
+# Reusable by any app: screens.json holds the routes, captions, canvas and display type.
+name: App Store screenshots
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Replace the screenshots in App Store Connect"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: appstore-screens
+  cancel-in-progress: false
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Only main publishes
+        if: ${{ inputs.publish && github.ref != 'refs/heads/main' }}
+        run: echo "::error::Publishing runs from main only" && exit 1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/appstore.test.mjs
+      - name: Capture and compose
+        run: node scripts/appstore/capture.mjs .appstore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appstore-screenshots
+          path: .appstore/
+          retention-days: 30
+      - name: App Store Connect
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: node scripts/appstore/upload.mjs .appstore ${{ inputs.publish && '--apply' || '' }}
