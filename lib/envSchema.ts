@@ -104,6 +104,7 @@ export const ENV: readonly EnvEntry[] = [
   { name: "VERCEL_ENV", side: "server", need: "platform", what: "set by Vercel: production, preview or development" },
   { name: "VERCEL_GIT_COMMIT_SHA", side: "server", need: "platform", what: "set by Vercel: the commit being served" },
   { name: "VERCEL_GIT_COMMIT_REF", side: "server", need: "platform", what: "set by Vercel: the branch being served" },
+  { name: "VERCEL_OIDC_TOKEN", side: "server", need: "platform", what: "set by Vercel when the project's OIDC is on: this invocation's workload identity (lib/vercelOidc) — the AI gateway's credential" },
   { name: "VERCEL_DEPLOYMENT_ID", side: "server", need: "platform", what: "set by Vercel: the deployment" },
   { name: "NODE_ENV", side: "server", need: "platform", what: "set by Next.js" },
   { name: "NEXT_RUNTIME", side: "server", need: "platform", what: "set by Next.js: nodejs or edge" },
