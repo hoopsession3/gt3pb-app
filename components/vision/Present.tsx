@@ -7,21 +7,25 @@ import type { Vision } from "@/lib/visionRead";
 import { MODE_SAYS, MODE_WORD, PRESENT_MODES, caseParts, type CasePart, type PresentMode } from "@/lib/visionPresent";
 import Store3D from "./Store3D";
 import { CapitalBar } from "./Roadmap";
-import { DEAL_WORD, FORMAT, IMAGE_KIND_WORD, phases, type PlanImage } from "@/lib/visionPlans";
+import { DEAL_WORD, FORMAT, phases, type PlanImage } from "@/lib/visionPlans";
 import FlowBar, { figuresOf } from "./FlowBar";
 import { useFlow, type Speed } from "./useFlow";
 import dynamic from "next/dynamic";
 import { propositionHas } from "@/lib/propositionHas";
 import More from "./More";
-import { isPartnerLink, optionsWord } from "@/lib/visionPartner";
-import { apiUrl } from "@/lib/native";
-import { menuOf, sectionsOf, seedMenu, type MenuRow, type Section } from "@/lib/drinks";
+import { isPartnerLink } from "@/lib/visionPartner";
+import type { PartnerKind } from "./PartnerSlides";
 
 // A plan's case (R57) draws the money's engine and its chart — loaded only when a case slide is reached.
 const CaseSlide = dynamic(() => import("./CaseSlide"), { ssr: false, loading: () => <p className="vp-lede">Loading the numbers…</p> });
 // The room's own plan, drawn to scale (IMS8 P6) — the Studio's renderer, read-only, loaded only when asked for.
 const Proposition = dynamic(() => import("./Proposition"), { ssr: false, loading: () => <p className="vp-lede">Loading the numbers…</p> });
 const RoomToScale = dynamic(() => import("./RoomToScale"), { ssr: false, loading: () => <p className="vp-lede">Drawing the plan…</p> });
+// A partner's own slides (0478) — loaded only when the link is a partner's, so no other deck carries them.
+const PartnerSlide = dynamic(() => import("./PartnerSlides"), { loading: () => <p className="vp-lede">Opening…</p> });
+const PartnerHero = dynamic(() => import("./PartnerSlides").then((m) => m.PartnerHero));
+const PartnerLightbox = dynamic(() => import("./PartnerSlides").then((m) => m.PartnerLightbox));
+const PARTNER_KINDS = new Set<Slide["kind"]>(["cover", "about", "menu", "value", "pictures", "next"]);
 
 /** An ask's amount on a slide (0471): the amount, "None needed" (a confirmed $0) or "Being priced" (not set) — never $0. */
 const askWord = (cents: number | null) => (cents ? shortMoney(cents) : cents === 0 ? "None needed" : "Being priced");
@@ -49,16 +53,7 @@ export default function Present({ vision, onExit, forWhom, exitLabel = "Done", i
   const cols = useMemo(() => board(vision.programs), [vision.programs]);
   const asksOf = useCallback((id: string) => vision.asks.filter((a) => a.program_id === id), [vision.asks]);
   const partner = useMemo(() => isPartnerLink(vision), [vision]);
-  // A partner sees the menu GT3 serves today — the public menu's own words (/api/menu, the Catalog; the code list's menu
-  // when it can't be read), no prices: what's served, and for how much, is agreed with the partner.
-  const [menu, setMenu] = useState<Section[] | null>(null);
-  useEffect(() => {
-    if (!partner) return;
-    let live = true;
-    fetch(apiUrl("/api/menu")).then((r) => r.json()).then((j: { items?: MenuRow[] | null }) => j.items?.length ? menuOf(j.items) : seedMenu())
-      .catch(() => seedMenu()).then((d) => { if (live) setMenu(sectionsOf(d)); });
-    return () => { live = false; };
-  }, [partner]);
+  // A partner's slides, its pictures full screen and its menu live in ./PartnerSlides, loaded only for a partner's link.
   const proposals = useMemo(() => vision.programs.filter((p) => vision.plans.some((x) => x.program_id === p.id)), [vision]);
   const running = useMemo(() => vision.programs.filter((p) => p.status === "live" && !vision.plans.some((x) => x.program_id === p.id)), [vision]);
   const base = useMemo<Slide[]>(() => {
@@ -159,11 +154,7 @@ export default function Present({ vision, onExit, forWhom, exitLabel = "Done", i
           {PRESENT_MODES.map((m) => <button key={m} type="button" role="radio" aria-checked={mode === m} title={MODE_SAYS[m]} className={mode === m ? "on" : undefined} onClick={() => switchTo(m)}>{MODE_WORD[m]}</button>)}
         </div>
       )}
-      {/* 0478: a partner's cover sits over its first picture, full bleed (dimmed; the cover says what the picture is) */}
-      {partner && s.kind === "cover" && allPictures[0] && <div className="vp-hero" aria-hidden="true">
-        {/* eslint-disable-next-line @next/next/no-img-element -- a picture carried inside the link (data: URL) */}
-        <img src={allPictures[0].im.src} alt="" />
-      </div>}
+      {partner && s.kind === "cover" && allPictures[0] && <PartnerHero src={allPictures[0].im.src} />}
       <div className="vp-stage"
         onPointerDown={(e) => { swipe.current = { x: e.clientX, y: e.clientY }; }}
         onPointerUp={(e) => {
@@ -174,111 +165,7 @@ export default function Present({ vision, onExit, forWhom, exitLabel = "Done", i
           else if (Math.abs(dx) < 8 && Math.abs(e.clientY - st.y) < 8) go(e.clientX > window.innerWidth / 3 ? 1 : -1);
         }}>
         <div className="vp-slide" key={`${mode}:${at}`}>
-          {s.kind === "cover" && partner && (() => {
-            const p = proposals[0];
-            const hero = allPictures[0]?.im;
-            return (
-              <>
-                {/* eslint-disable-next-line @next/next/no-img-element -- the brand's own wordmark (see the cover below) */}
-                <img className="vp-mark" src="/gt3-pb-wordmark.png" width={440} height={248} alt="GT3 Performance Bar" />
-                <p className="vp-eyebrow">{forWhom ? `A proposal prepared for ${forWhom}` : "A partnership proposal"}</p>
-                <h1 className="vp-title">{p ? p.title : "Working together."}</h1>
-                {p?.summary && <p className="vp-lede">{p.summary}</p>}
-                <p className="vp-note">Proposals to talk through together — nothing here is agreed until both sides put it in writing.</p>
-                {hero && <p className="vp-note vp-hero-label">Background: {IMAGE_KIND_WORD[hero.kind].toLowerCase()} — {hero.label}</p>}
-              </>
-            );
-          })()}
-          {s.kind === "about" && (
-            <>
-              <p className="vp-eyebrow">Who GT3 is</p>
-              <h2 className="vp-title">Clean fuel. Every day. Everywhere people move.</h2>
-              <p className="vp-lede">People want clean coffee, and they want it every day. Everything GT3 makes stands on four pillars — and says plainly what goes into the cup.</p>
-              <div className="vp-pillars">{PILLARS.map((x) => <span key={x} className="vp-pillar"><i className={`pz-${x}`} />{PILLAR_WORD[x]} — {PILLAR_LINE[x]}</span>)}</div>
-              {running.length > 0 && (
-                <div className="vp-col">
-                  <b>Running today</b>
-                  {running.map((p) => <div key={p.id} className="vp-chip">{p.emoji ? `${p.emoji} ` : ""}{p.title}{p.summary && <div className="vp-chip-s">{p.summary}</div>}</div>)}
-                </div>
-              )}
-            </>
-          )}
-          {s.kind === "menu" && (
-            <>
-              <p className="vp-eyebrow">What GT3 serves</p>
-              <h2 className="vp-title">The menu.</h2>
-              {!menu ? <p className="vp-lede">Opening the menu…</p> : (
-                <div className="vp-menu grid grid-cols-1 min-[700px]:grid-cols-3 gap-4">
-                  {menu.map((sec) => (
-                    <div key={sec.line} className="vp-col">
-                      <b>{sec.line}</b>
-                      {sec.drinks.map((d) => <div key={d.slug} className="vp-chip">{d.name}{d.lines[0] && <div className="vp-chip-s">{d.lines[0]}</div>}</div>)}
-                    </div>
-                  ))}
-                </div>
-              )}
-              <p className="vp-note">GT3&apos;s menu today. What&apos;s served in your space is chosen together.</p>
-            </>
-          )}
-          {s.kind === "value" && (() => {
-            const p = vision.programs.find((x) => x.id === s.id)!;
-            return (
-              <>
-                <p className="vp-eyebrow">Why it works for both</p>
-                <h2 className="vp-title">{p.emoji ? `${p.emoji} ` : ""}{p.title}</h2>
-                {(() => {
-                  // "For the partner: …" — a line led by a short label reads as its own card; anything else stays a paragraph.
-                  const lines = p.why!.split(/\n+/).map((x) => x.trim()).filter(Boolean).map((x) => { const m = /^([^:]{2,40}):\s+(.+)$/.exec(x); return m ? { head: m[1], body: m[2] } : { head: null, body: x }; });
-                  return lines.every((l) => l.head) ? (
-                    <div className="vp-opts grid grid-cols-1 min-[900px]:grid-cols-3 gap-4">
-                      {lines.map((l, i) => <div key={i} className="vp-opt"><span className="vp-opt-n">{l.head}</span><p>{l.body}</p></div>)}
-                    </div>
-                  ) : lines.map((l, i) => <p key={i} className="vp-lede">{l.head ? `${l.head}: ` : ""}{l.body}</p>);
-                })()}
-              </>
-            );
-          })()}
-          {s.kind === "pictures" && (() => {
-            const pl = vision.plans.find((x) => x.id === s.id)!;
-            const opts = proposals.flatMap((p) => phases(vision.plans.filter((x) => x.program_id === p.id)).flatMap((x) => x.plans));
-            const n = opts.findIndex((x) => x.id === pl.id) + 1;
-            const ims = pl.images ?? [];
-            return (
-              <>
-                <p className="vp-eyebrow">{n > 0 ? `Option ${n} · ` : ""}What it could look like</p>
-                <h2 className="vp-title">{FORMAT[pl.format].mark} {pl.name}</h2>
-                <div className={`vp-pics${ims.length === 2 ? " two" : ""}`}>
-                  {ims.map((im, i) => (
-                    <figure key={im.id} className="vp-pic">
-                      <button type="button" onClick={() => openBig(im)} aria-label={`Full screen: ${im.caption ?? pl.name}`}>
-                        {/* eslint-disable-next-line @next/next/no-img-element -- a picture carried inside the link (data: URL) */}
-                        <img src={im.src} alt={im.caption ?? pl.name} />
-                        <span className="vp-pic-kind" data-kind={im.kind}>{IMAGE_KIND_WORD[im.kind]}</span>
-                        <span className="vp-pic-full" aria-hidden="true">⤢</span>
-                      </button>
-                      <figcaption>{ims.length === 2 && <b>{i === 0 ? "First" : "Then"} · </b>}{im.caption}<span>{im.label}</span></figcaption>
-                    </figure>
-                  ))}
-                </div>
-              </>
-            );
-          })()}
-          {s.kind === "next" && (() => {
-            const shown = new Set(proposals.map((p) => p.id));
-            const mine = new Set(vision.plans.filter((x) => shown.has(x.program_id)).map((x) => x.id));
-            const next = vision.needs.filter((n) => mine.has(n.plan_id) && !n.done_on).sort((a, b) => (a.due_on ?? "9999").localeCompare(b.due_on ?? "9999") || a.sort - b.sort)
-              .filter((n, i, all) => all.findIndex((m) => m.label.trim().toLowerCase() === n.label.trim().toLowerCase()) === i);
-            return (
-              <>
-                <p className="vp-eyebrow">Next steps</p>
-                <h2 className="vp-title">Let&apos;s talk it through.</h2>
-                {next.length > 0 && <ul className="vp-next">{next.map((n, i) => <li key={n.id ?? i}><span>{n.label}</span>{dueWords(n.due_on) && <b>by {dueWords(n.due_on)}</b>}</li>)}</ul>}
-                <p className="vp-note">Proposals, not agreed terms: nothing here is a commitment until both sides agree it in writing.</p>
-                {/* eslint-disable-next-line @next/next/no-img-element -- the brand's own wordmark */}
-                <img className="vp-mark vp-mark-end" src="/gt3-pb-wordmark.png" width={440} height={248} alt="GT3 Performance Bar" />
-              </>
-            );
-          })()}
+          {partner && PARTNER_KINDS.has(s.kind) && <PartnerSlide s={s as { kind: PartnerKind; id?: string }} vision={vision} forWhom={forWhom} proposals={proposals} running={running} allPictures={allPictures} openBig={openBig} jumpToPictures={(id) => jumpTo((x) => x.kind === "pictures" && x.id === id)} dueWords={dueWords} pillarLine={PILLAR_LINE} />}
           {s.kind === "cover" && !partner && (
             <>
               {/* IMS8 P6: the approved Performance Bar wordmark itself (public/gt3-pb-wordmark.png, white on transparent — the
@@ -344,31 +231,7 @@ export default function Present({ vision, onExit, forWhom, exitLabel = "Done", i
             const p = vision.programs.find((x) => x.id === s.id)!;
             const steps = phases(vision.plans.filter((x) => x.program_id === p.id));
             if (partner) {
-              const opts = steps.flatMap((x) => x.plans);
-              return (
-                <>
-                  <p className="vp-eyebrow">Ways to work together</p>
-                  <h2 className="vp-title">{optionsWord(opts.length)}</h2>
-                  <p className="vp-lede">{opts.length > 1 ? "Each can stand on its own. They're starting points to talk through, not offers." : "A starting point to talk through, not an offer."}</p>
-                  <div className="vp-opts grid grid-cols-1 min-[900px]:grid-cols-3 gap-4">
-                    {opts.map((pl, i) => (
-                      <div key={pl.id} className="vp-opt">
-                        {pl.images?.[0] && (
-                          <button type="button" className="vp-opt-pic" onClick={() => jumpTo((x) => x.kind === "pictures" && x.id === pl.id)} aria-label={`See ${pl.name}`}>
-                            {/* eslint-disable-next-line @next/next/no-img-element -- a picture carried inside the link (data: URL) */}
-                            <img src={pl.images[0].src} alt="" />
-                            <span>{IMAGE_KIND_WORD[pl.images[0].kind]}</span>
-                          </button>
-                        )}
-                        <span className="vp-opt-n">Option {i + 1}</span>
-                        <h3>{FORMAT[pl.format].mark} {pl.name}</h3>
-                        {pl.summary && <p>{pl.summary}</p>}
-                        {pl.gate && <p className="vp-opt-gate"><b>Starts when</b> {pl.gate}</p>}
-                      </div>
-                    ))}
-                  </div>
-                </>
-              );
+              return <PartnerSlide s={s} vision={vision} proposals={proposals} running={running} allPictures={allPictures} openBig={openBig} jumpToPictures={(id) => jumpTo((x) => x.kind === "pictures" && x.id === id)} dueWords={dueWords} pillarLine={PILLAR_LINE} />;
             }
             return (
               <>
@@ -426,20 +289,7 @@ export default function Present({ vision, onExit, forWhom, exitLabel = "Done", i
         </div>
       </div>
       {/* IP1.4: said once, on the first slide — on a phone the line took room under every slide after it. */}
-      {big !== null && allPictures[big] && (
-        <div className="vp-lb" role="dialog" aria-modal="true" aria-label="Picture, full screen" onClick={() => setBig(null)}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- a picture carried inside the link (data: URL) */}
-          <img src={allPictures[big].im.src} alt={allPictures[big].im.caption ?? allPictures[big].plan} onClick={(e) => e.stopPropagation()} />
-          <div className="vp-lb-bar" onClick={(e) => e.stopPropagation()}>
-            <span><b>{IMAGE_KIND_WORD[allPictures[big].im.kind]}</b> · {allPictures[big].plan}{allPictures[big].im.caption ? ` — ${allPictures[big].im.caption}` : ""}<em>{allPictures[big].im.label}</em></span>
-            <span className="flex gap-2">
-              {allPictures.length > 1 && <button type="button" className="btn-sec btn-sm" aria-label="The picture before" onClick={() => setBig((big - 1 + allPictures.length) % allPictures.length)}>‹</button>}
-              {allPictures.length > 1 && <button type="button" className="btn-sec btn-sm" aria-label="The next picture" onClick={() => setBig((big + 1) % allPictures.length)}>›</button>}
-              <button type="button" className="btn-sec btn-sm" onClick={() => setBig(null)}>Close</button>
-            </span>
-          </div>
-        </div>
-      )}
+      {big !== null && <PartnerLightbox pics={allPictures} big={big} setBig={setBig} />}
       {at === 0 && <p className="vp-tap">Tap or swipe · ← → on a keyboard</p>}
     </div>,
     document.body,
