@@ -77,6 +77,8 @@ export const ENV: readonly EnvEntry[] = [
   { name: "NEXT_PUBLIC_GOOGLE_WALLET", side: "public", need: "display", what: "Add to Google Wallet is offered (\"1\", the web only)" },
   // ── partners ──
   { name: "ANTHROPIC_API_KEY", side: "server", need: "feature", what: "the AI helpers (Ask GT3, the brew and event planners, captions)" },
+  { name: "AI_SPEND_PAUSED", side: "server", need: "display", what: "the AI gateway's kill switch (lib/aiGateway): paused unless exactly \"false\" — unset means no paid gateway call is made" },
+  { name: "AI_GATEWAY_API_KEY", side: "server", need: "display", what: "an override credential for the AI gateway; normally unset (the gateway uses Vercel OIDC)" },
   { name: "APLIIQ_APP_KEY", side: "server", need: "feature", what: "the merch printer (Apliiq) — orders and the catalog" },
   { name: "APLIIQ_SHARED_SECRET", side: "server", need: "feature", what: "Apliiq's signature on its webhooks" },
   { name: "CANVA_ACCESS_TOKEN", side: "server", need: "feature", what: "Studio's designs made in Canva" },
