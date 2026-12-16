@@ -28,7 +28,7 @@ import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { routeFor, nativePlugins, phoneSide, pluginScripts, ANSWERS, IPHONE_UA, TYPES, API_ORIGIN, SETTLE, PHONES } from "../smoke.native.mjs";
 import { validateShot } from "./upload.mjs";
-import { fitInPage, redundancy, emptyRatio, measureFrame, checkFrame, checkSet, contactSheets } from "./qa.mjs";
+import { fitInPage, redundancy, emptyRatio, measureFrame, checkFrame, checkSet, contactSheets, fictional } from "./qa.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(here, "..", "..");
@@ -121,7 +121,8 @@ export function frameHtml({ headline, subline, shotDataUrl, markSvg, width, heig
 *{box-sizing:border-box;margin:0}
 html,body{width:${width}px;height:${height}px;overflow:hidden}
 body{background:${BRAND.black};font-family:Montserrat,"Helvetica Neue",Arial,sans-serif;color:${BRAND.cream};position:relative}
-.glow{position:absolute;left:50%;top:${layout.deviceTop + Math.round(d.outerH * 0.35)}px;width:${Math.round(width * 1.1)}px;height:${Math.round(d.outerH * 0.9)}px;transform:translate(-50%,-50%);background:radial-gradient(closest-side,rgba(184,36,32,.30),rgba(184,36,32,.08) 55%,transparent 75%)}
+.glow{position:absolute;left:50%;top:${layout.deviceTop + Math.round(d.outerH * 0.42)}px;width:${Math.round(width * 1.25)}px;height:${Math.round(d.outerH * 1.05)}px;transform:translate(-50%,-50%);background:radial-gradient(closest-side,rgba(184,36,32,.42),rgba(184,36,32,.16) 50%,rgba(245,241,232,.03) 72%,transparent 82%)}
+.halo{position:absolute;left:50%;top:${layout.deviceTop - 40}px;width:${d.outerW + 160}px;height:${d.outerH + 80}px;transform:translateX(-50%);border-radius:${r + layout.bezel + 80}px;background:radial-gradient(ellipse at 50% 30%,rgba(245,241,232,.10),rgba(245,241,232,.03) 45%,transparent 70%)}
 .floor{position:absolute;left:0;right:0;bottom:0;height:${Math.round(height * 0.18)}px;background:linear-gradient(transparent,rgba(42,40,32,.55))}
 .mark{position:absolute;left:50%;top:${layout.markTop}px;width:${layout.markWidth}px;transform:translateX(-50%);display:block}
 .mark svg{display:block;width:100%;height:auto}
@@ -129,9 +130,10 @@ body{background:${BRAND.black};font-family:Montserrat,"Helvetica Neue",Arial,san
 .caption{position:absolute;left:${layout.sideMargin}px;right:${layout.sideMargin}px;top:${layout.captionTop}px;text-align:center}
 h1{font-weight:800;font-size:${layout.headlineSize}px;line-height:1.04;letter-spacing:-0.02em;text-wrap:balance}
 .rule{width:96px;height:8px;background:${BRAND.red};border-radius:4px;margin:${layout.ruleGap}px auto}
-p.sub{font-weight:500;font-size:${layout.sublineSize}px;line-height:1.28;color:${BRAND.cream};opacity:.78;text-wrap:balance}
+p.sub{font-weight:600;font-size:${layout.sublineSize}px;line-height:1.24;color:${BRAND.cream};opacity:${layout.sublineOpacity};text-wrap:balance}
 .device{position:absolute;left:50%;top:${layout.deviceTop}px;width:${d.outerW}px;height:${d.outerH}px;transform:translateX(-50%);border-radius:${r + layout.bezel}px;padding:${layout.bezel}px;
-  background:linear-gradient(145deg,#4a4638,${BRAND.charcoal} 30%,#1a1913 70%,#3d3a2e);box-shadow:0 0 0 2px #0b0b09,0 40px 120px rgba(0,0,0,.8),0 0 140px rgba(184,36,32,.18)}
+  background:linear-gradient(145deg,#4a4638,${BRAND.charcoal} 30%,#1a1913 70%,#3d3a2e);box-shadow:0 0 0 2px #0b0b09,0 0 0 3px rgba(245,241,232,.16),0 0 46px rgba(184,36,32,.38),0 0 160px rgba(184,36,32,.22),0 50px 120px rgba(0,0,0,.85)}
+.device::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:2px;background:linear-gradient(160deg,rgba(245,241,232,.55),rgba(245,241,232,.08) 28%,transparent 55%,rgba(184,36,32,.35));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
 .screen{position:relative;width:${d.screenW}px;height:${d.screenH}px;border-radius:${r}px;overflow:hidden;background:#000}
 .screen img{display:block;width:100%;height:100%}
 .bar{position:absolute;left:0;top:0;width:100%}
@@ -139,7 +141,7 @@ p.sub{font-weight:500;font-size:${layout.sublineSize}px;line-height:1.28;color:$
 .island{position:absolute;left:50%;top:${Math.round(11 * d.k)}px;width:${Math.round(126 * d.k)}px;height:${Math.round(37 * d.k)}px;transform:translateX(-50%);background:#000;border-radius:999px}
 .home{position:absolute;left:50%;bottom:${Math.round(8 * d.k)}px;width:${Math.round(139 * d.k)}px;height:${Math.round(5 * d.k)}px;transform:translateX(-50%);background:${homeInk};border-radius:999px;opacity:.9}
 </style></head><body>
-<div class="glow"></div><div class="floor"></div>
+<div class="glow"></div><div class="halo"></div><div class="floor"></div>
 <div class="mark">${mark}</div>
 <div class="caption"><h1>${esc(headline)}</h1><div class="rule"></div><p class="sub">${esc(subline)}</p></div>
 <div class="device"><div class="screen"><img src="${shotDataUrl}" alt=""><div class="bar">${barSvg}</div><div class="island"></div><div class="home"></div></div></div>
@@ -198,11 +200,20 @@ async function nativeShot(browser, s, { base, phone, headers, bridgeJs, refused 
   const page = await ctx.newPage();
   const cdp = await ctx.newCDPSession(page);
   await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: phone.top, topMax: phone.top, bottom: phone.bottom, bottomMax: phone.bottom, left: 0, leftMax: 0, right: 0, rightMax: 0 } });
-  await page.goto(base + s.route, { waitUntil: "load" });
+  // Reached as a signed-out customer reaches it: the app's launch (/ → the menu), then the taps screens.json names.
+  await page.goto(base + "/", { waitUntil: "load" });
   await page.waitForFunction(() => window.__native?.calls.some((c) => c.plugin === "SplashScreen" && c.method === "hide"), null, { timeout: 20000 });
   await page.waitForLoadState("networkidle").catch(() => {});
   await page.waitForTimeout(1500);
   await page.evaluate(SETTLE);
+  await page.waitForURL((u) => u.pathname === "/menu", { timeout: 20000 });
+  for (const step of s.reach ?? []) {
+    await page.getByRole(step.role, { name: new RegExp(step.name, "i") }).first().click();
+    await page.waitForTimeout(1500); await page.waitForLoadState("networkidle").catch(() => {}); await page.evaluate(SETTLE);
+  }
+  const reached = await page.evaluate(() => ({ path: location.pathname, signedIn: Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)) }));
+  if (reached.path !== s.route) throw new Error(`${s.name}: from the launch screen, ${JSON.stringify(s.reach ?? [])} reaches ${reached.path}, not ${s.route}`);
+  if (reached.signedIn) throw new Error(`${s.name}: a session is present — the set is of a signed-out customer`);
   if (s.tapButton) { await tapExact(page, s.tapButton).click(); await page.waitForSelector('[role="dialog"]', { timeout: 20000 }); await page.waitForTimeout(1500); await page.evaluate(SETTLE); }
   // Example entries typed into a form (screens.json "fill") — typed only, never sent.
   for (const f of s.fill ?? []) await (f.selector ? page.locator(f.selector) : page.getByPlaceholder(f.placeholder, { exact: true })).first().fill(f.value);
@@ -273,6 +284,9 @@ export async function capture({ outDir = ".appstore", source = "native", bundle 
     bundle = resolve(bundle);
     commit = commit || execFileSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim();
     bundleInfo = checkBundle(bundle, commit);
+    // The set is of the build in review: screens.json names it, and a bundle of another commit is refused.
+    if (config.build?.commit && commit !== config.build.commit) throw new Error(`the bundle is ${commit}, but screens.json says the set is of build ${config.build.number} at ${config.build.commit}`);
+    bundleInfo.build = config.build ?? null;
     const plugins = nativePlugins(ROOT);
     native = {
       headers: plugins.map(({ name, own, methods }) => ({ name, own, methods })),
@@ -296,6 +310,7 @@ export async function capture({ outDir = ".appstore", source = "native", bundle 
       if (fit) {
         // What a person sees on the phone may not be what the caption says, nor be cut, nor be mostly empty.
         for (const line of [s.headline, s.subline]) { const hit = redundancy(line, fit.text); if (hit.length) errs.push(`caption repeats the screen: "${hit.join('", "')}"`); }
+        errs.push(...fictional(fit.text));
         if (fit.cut.length) errs.push(`cut at the edge: ${fit.cut.map((c) => `${c.el} "${c.text}" ${c.top}–${c.bottom} across ${c.line}`).join("; ")}`);
         empty = await emptyRatio(raw, { top: fit.top * device.scale, bottom: fit.bottom * device.scale });
         if (empty > (s.maxEmpty ?? qa.maxEmpty)) errs.push(`${Math.round(empty * 100)}% of the visible screen is empty (max ${Math.round((s.maxEmpty ?? qa.maxEmpty) * 100)}%)`);
@@ -318,7 +333,7 @@ export async function capture({ outDir = ".appstore", source = "native", bundle 
       frames.push(m); pngs.push(png);
       for (const e of errs) problems.push(`${s.name}: ${e}`);
       manifest.push({ file, route: s.route, bytes: png.length, sha256: sha256(png), width: canvas.width, height: canvas.height,
-        ...(source === "native" ? { platform: seen.platform, statusBarStyle: seen.style, scrollTop: fit.scrollTop, emptyRatio: Number(empty.toFixed(3)) } : {}),
+        ...(source === "native" ? { platform: seen.platform, statusBarStyle: seen.style, scrollTop: fit.scrollTop, emptyRatio: Number(empty.toFixed(3)), reachedBy: s.reach ?? [], signedOut: true, liveData: s.liveData ?? null } : {}),
         qa: errs.length ? errs : "pass" });
       console.log(`${errs.length ? "✗" : "✓"} ${file}  ${png.length} B  ${s.route}${seen.platform ? `  (${seen.platform}, status bar ${seen.style}, scrolled ${fit.scrollTop} in ${fit.scroller}, target at ${fit.targetTop}, top line ${Math.round(fit.top)}, empty ${Math.round(empty * 100)}%)` : ""}`);
       for (const e of errs) console.log(`    ${e}`);
