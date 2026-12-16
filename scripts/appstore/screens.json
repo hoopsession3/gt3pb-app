@@ -17,20 +17,33 @@
       "name": "1-menu",
       "route": "/menu",
       "headline": "Find your daily ritual.",
-      "subline": "Cold-extracted coffee, hydration and fuel from the GT3 truck."
+      "subline": "Cold-extracted coffee, hydration and fuel from the GT3 truck.",
+      "liveData": "The menu and its prices are production's. Scrolled to the drinks (the category chips held at the top), so the schedule line under the masthead (\"Cup orders open when the next stop is posted.\" while no stop is posted) is not in the picture.",
+      "scroll": {
+        "text": "Activation",
+        "offset": 0
+      }
     },
     {
       "name": "2-inside",
       "route": "/menu",
       "tapButton": "SALTED MAPLE LATTE",
       "headline": "Know exactly what you're drinking.",
-      "subline": "Every ingredient listed. Nothing hidden."
+      "subline": "Every ingredient listed. Nothing hidden.",
+      "liveData": "The drink's ingredients are production's. Its button and the line under it follow the truck's state: closed shows \"Truck's closed — reserve a pack\" with the next pickup date. The sheet opens on the drink and its ingredients; the closed-state button sits at its foot and is shown as the app shows it, not edited."
     },
     {
       "name": "3-bottles",
       "route": "/shop",
       "headline": "Stock up for the week.",
-      "subline": "Your favorites by the bottle, picked up or delivered."
+      "subline": "Your favorites by the bottle, picked up or delivered.",
+      "reach": [
+        {
+          "role": "link",
+          "name": "^shop$"
+        }
+      ],
+      "liveData": "The pickup day (\"Pick a size for Saturday\", the dated pickup slot) and pack prices are production's and change weekly."
     },
     {
       "name": "4-events",
@@ -52,7 +65,7 @@
         },
         {
           "placeholder": "Your address, venue, or city",
-          "value": "Riverside Park, Charlotte"
+          "value": "City park pavilion"
         },
         {
           "selector": "textarea",
@@ -67,28 +80,48 @@
           "value": "jordan@example.com"
         }
       ],
-      "note": "The example request is typed into the form for the picture and never sent."
+      "note": "The example request is typed into the form for the picture and never sent.",
+      "reach": [
+        {
+          "role": "link",
+          "name": "^find us$"
+        },
+        {
+          "role": "button",
+          "name": "^book the bar"
+        }
+      ],
+      "liveData": "None beyond the form; the example request is typed for the picture (fictional: example.com email, no phone) and never sent."
     }
   ],
   "readRpcs": [],
   "layout": {
     "markViewBox": "262 344 684 396",
-    "markTop": 96,
-    "markWidth": 300,
-    "captionTop": 326,
+    "markTop": 84,
+    "markWidth": 280,
+    "captionTop": 300,
     "sideMargin": 90,
     "headlineSize": 112,
-    "sublineSize": 52,
-    "ruleGap": 40,
+    "sublineSize": 58,
+    "ruleGap": 36,
     "deviceTop": 840,
     "deviceBottom": 60,
-    "bezel": 16
+    "bezel": 16,
+    "sublineOpacity": 0.94
   },
   "qa": {
     "thumbWidth": 230,
     "minThumbHeadlinePx": 18,
-    "minThumbSublinePx": 8,
+    "minThumbSublinePx": 10,
     "maxEmpty": 0.4,
-    "minGap": 48
+    "minGap": 48,
+    "minSublineContrast": 14,
+    "minSublineWeight": 600,
+    "phoneAspect": 0.4603
+  },
+  "build": {
+    "number": 205,
+    "commit": "285b710fecbc6c89c18933290202a2d78f3795f4",
+    "why": "The TestFlight build in review. capture.mjs refuses a bundle of another commit; change both together for the next build."
   }
 }
