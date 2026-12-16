@@ -7,18 +7,25 @@ import type { Vision } from "@/lib/visionRead";
 import { MODE_SAYS, MODE_WORD, PRESENT_MODES, caseParts, type CasePart, type PresentMode } from "@/lib/visionPresent";
 import Store3D from "./Store3D";
 import { CapitalBar } from "./Roadmap";
-import { DEAL_WORD, FORMAT, phases } from "@/lib/visionPlans";
+import { DEAL_WORD, FORMAT, phases, type PlanImage } from "@/lib/visionPlans";
 import FlowBar, { figuresOf } from "./FlowBar";
 import { useFlow, type Speed } from "./useFlow";
 import dynamic from "next/dynamic";
 import { propositionHas } from "@/lib/propositionHas";
 import More from "./More";
+import { isPartnerLink } from "@/lib/visionPartner";
+import type { PartnerKind } from "./PartnerSlides";
 
 // A plan's case (R57) draws the money's engine and its chart — loaded only when a case slide is reached.
 const CaseSlide = dynamic(() => import("./CaseSlide"), { ssr: false, loading: () => <p className="vp-lede">Loading the numbers…</p> });
 // The room's own plan, drawn to scale (IMS8 P6) — the Studio's renderer, read-only, loaded only when asked for.
 const Proposition = dynamic(() => import("./Proposition"), { ssr: false, loading: () => <p className="vp-lede">Loading the numbers…</p> });
 const RoomToScale = dynamic(() => import("./RoomToScale"), { ssr: false, loading: () => <p className="vp-lede">Drawing the plan…</p> });
+// A partner's own slides (0478) — loaded only when the link is a partner's, so no other deck carries them.
+const PartnerSlide = dynamic(() => import("./PartnerSlides"), { loading: () => <p className="vp-lede">Opening…</p> });
+const PartnerHero = dynamic(() => import("./PartnerSlides").then((m) => m.PartnerHero));
+const PartnerLightbox = dynamic(() => import("./PartnerSlides").then((m) => m.PartnerLightbox));
+const PARTNER_KINDS = new Set<Slide["kind"]>(["cover", "about", "menu", "value", "pictures", "next"]);
 
 /** An ask's amount on a slide (0471): the amount, "None needed" (a confirmed $0) or "Being priced" (not set) — never $0. */
 const askWord = (cents: number | null) => (cents ? shortMoney(cents) : cents === 0 ? "None needed" : "Being priced");
@@ -30,7 +37,9 @@ const dueWords = (d: string | null) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? new
 // capital may be needed. Tap the right side (or →) for the next, the left (or ←) for the one before; swipe works too.
 // The same screen opens from a private link (app/present) for someone who isn't in the room.
 type Slide =
-  | { kind: "cover" } | { kind: "proposition" } | { kind: "board" } | { kind: "program"; id: string } | { kind: "ways"; id: string } | { kind: "case"; id: string; part?: CasePart } | { kind: "store"; id: string } | { kind: "capital" } | { kind: "end" };
+  | { kind: "cover" } | { kind: "proposition" } | { kind: "board" } | { kind: "program"; id: string } | { kind: "ways"; id: string } | { kind: "case"; id: string; part?: CasePart } | { kind: "store"; id: string } | { kind: "capital" } | { kind: "end" }
+  // A partner's link (lib/visionPartner): who GT3 is, what it serves, why it works for both, and the next steps.
+  | { kind: "about" } | { kind: "menu" } | { kind: "value"; id: string } | { kind: "next" } | { kind: "pictures"; id: string };
 const PILLAR_LINE: Record<Pillar, string> = {
   stillness: "Room to slow down.", light: "Daylight, and nothing to hide.", fuel: "Clean fuel — cold extracted, every ingredient named.", movement: "A reason to move, every day.",
 };
@@ -43,7 +52,23 @@ function toldInParts(slides: Slide[], cases: Vision["cases"]): Slide[] {
 export default function Present({ vision, onExit, forWhom, exitLabel = "Done", initialMode = "pitch" }: { vision: Vision; onExit?: () => void; forWhom?: string | null; exitLabel?: string; initialMode?: PresentMode }) {
   const cols = useMemo(() => board(vision.programs), [vision.programs]);
   const asksOf = useCallback((id: string) => vision.asks.filter((a) => a.program_id === id), [vision.asks]);
+  const partner = useMemo(() => isPartnerLink(vision), [vision]);
+  // A partner's slides, its pictures full screen and its menu live in ./PartnerSlides, loaded only for a partner's link.
+  const proposals = useMemo(() => vision.programs.filter((p) => vision.plans.some((x) => x.program_id === p.id)), [vision]);
+  const running = useMemo(() => vision.programs.filter((p) => p.status === "live" && !vision.plans.some((x) => x.program_id === p.id)), [vision]);
   const base = useMemo<Slide[]>(() => {
+    if (partner) {
+      const out: Slide[] = [{ kind: "cover" }, { kind: "about" }, { kind: "menu" }];
+      for (const p of proposals) {
+        if (p.why) out.push({ kind: "value", id: p.id });
+        out.push({ kind: "ways", id: p.id });
+        // 0478: each option's pictures, in the options' order — what it could look like
+        for (const pl of phases(vision.plans.filter((x) => x.program_id === p.id)).flatMap((x) => x.plans)) if (pl.images?.length) out.push({ kind: "pictures", id: pl.id });
+      }
+      for (const l of vision.layouts) if (l.items.length) out.push({ kind: "store", id: l.id });
+      out.push({ kind: "next" });
+      return out;
+    }
     // IMS8 P12: the proposition straight after the cover, when the link holds anything to answer it with.
     const pr = { has: propositionHas(vision) };
     const out: Slide[] = [{ kind: "cover" }, ...(pr.has.sought || pr.has.uses || pr.has.terms || pr.has.milestones ? [{ kind: "proposition" as const }] : []), { kind: "board" }];
@@ -61,13 +86,18 @@ export default function Present({ vision, onExit, forWhom, exitLabel = "Done", i
     if (vision.showAsks && vision.asks.length) out.push({ kind: "capital" });
     out.push({ kind: "end" });
     return out;
-  }, [cols, vision]);
+  }, [cols, vision, partner, proposals]);
   // IP1: three ways to show it. Pitch tells each case in parts, one message a slide; Explore and Diligence keep the case
   // whole on one slide (its levers, its drill-down). The modes appear only when there's a case to show.
   const [mode, setMode] = useState<PresentMode>(initialMode);
   const hasCase = base.some((x) => x.kind === "case");
   const slides = useMemo(() => (mode === "pitch" ? toldInParts(base, vision.cases) : base), [base, mode, vision.cases]);
   const [at, setAt] = useState(0);
+  // Full screen (0478): any picture on the link, larger, with the ones before and after it a tap away.
+  const allPictures = useMemo(() => vision.plans.flatMap((pl) => (pl.images ?? []).map((im) => ({ im, plan: pl.name }))), [vision.plans]);
+  const [big, setBig] = useState<number | null>(null);
+  const openBig = (im: PlanImage) => setBig(Math.max(0, allPictures.findIndex((x) => x.im.id === im.id && x.im.src === im.src)));
+  const jumpTo = (want: (x: Slide) => boolean) => { const i = slides.findIndex(want); if (i >= 0) { setAt(i); setFocus(0); } };
   const [focus, setFocus] = useState(0);
   // No haptics on slides (IP1 — nothing decorative in front of a guest).
   const go = useCallback((d: number) => { setAt((i) => Math.max(0, Math.min(slides.length - 1, i + d))); setFocus(0); }, [slides.length]);
@@ -84,13 +114,20 @@ export default function Present({ vision, onExit, forWhom, exitLabel = "Done", i
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement | null)?.closest?.("input, select, textarea")) return; // a lever in Explore keeps its arrows
+      if (big !== null) {
+        const len = Math.max(1, allPictures.length);
+        if (e.key === "Escape") setBig(null);
+        else if (e.key === "ArrowRight") setBig((big + 1) % len);
+        else if (e.key === "ArrowLeft") setBig((big - 1 + len) % len);
+        e.preventDefault(); return;
+      }
       if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); go(1); }
       else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); go(-1); }
       else if (e.key === "Escape" && onExit) onExit();
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [go, onExit]);
+  }, [go, onExit, big, allPictures.length]);
 
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const s = slides[at];
@@ -103,8 +140,10 @@ export default function Present({ vision, onExit, forWhom, exitLabel = "Done", i
   return createPortal(
     <div className="vp" role="dialog" aria-modal="true" aria-label="The plan, presented">
       <div className="vp-bar">
-        {onExit ? <button type="button" className="btn-sec btn-sm" onClick={onExit}>{exitLabel}</button> : <span />}
-        <div className="vp-prog" aria-hidden="true">{slides.map((_, i) => <i key={i} className={i <= at ? "on" : undefined} />)}</div>
+        {onExit ? <button type="button" className="btn-sec btn-sm" onClick={onExit}>{exitLabel}</button> : partner ? <span className="vp-brand">GT3 Performance Bar</span> : <span />}
+        {partner ? (
+          <div className="vp-prog vp-prog-nav" role="navigation" aria-label="Slides">{slides.map((_, i) => <button key={i} type="button" className={i <= at ? "on" : undefined} aria-label={`Slide ${i + 1} of ${slides.length}`} aria-current={i === at ? "step" : undefined} onClick={() => { setAt(i); setFocus(0); }} />)}</div>
+        ) : <div className="vp-prog" aria-hidden="true">{slides.map((_, i) => <i key={i} className={i <= at ? "on" : undefined} />)}</div>}
         <span className="flex gap-2">
           <button type="button" className="btn-sec btn-sm" onClick={() => go(-1)} disabled={at === 0} aria-label="The one before">‹</button>
           <button type="button" className="btn-sec btn-sm" onClick={() => go(1)} disabled={at === slides.length - 1} aria-label="Next">›</button>
@@ -115,6 +154,7 @@ export default function Present({ vision, onExit, forWhom, exitLabel = "Done", i
           {PRESENT_MODES.map((m) => <button key={m} type="button" role="radio" aria-checked={mode === m} title={MODE_SAYS[m]} className={mode === m ? "on" : undefined} onClick={() => switchTo(m)}>{MODE_WORD[m]}</button>)}
         </div>
       )}
+      {partner && s.kind === "cover" && allPictures[0] && <PartnerHero src={allPictures[0].im.src} />}
       <div className="vp-stage"
         onPointerDown={(e) => { swipe.current = { x: e.clientX, y: e.clientY }; }}
         onPointerUp={(e) => {
@@ -125,7 +165,8 @@ export default function Present({ vision, onExit, forWhom, exitLabel = "Done", i
           else if (Math.abs(dx) < 8 && Math.abs(e.clientY - st.y) < 8) go(e.clientX > window.innerWidth / 3 ? 1 : -1);
         }}>
         <div className="vp-slide" key={`${mode}:${at}`}>
-          {s.kind === "cover" && (
+          {partner && PARTNER_KINDS.has(s.kind) && <PartnerSlide s={s as { kind: PartnerKind; id?: string }} vision={vision} forWhom={forWhom} proposals={proposals} running={running} allPictures={allPictures} openBig={openBig} jumpToPictures={(id) => jumpTo((x) => x.kind === "pictures" && x.id === id)} dueWords={dueWords} pillarLine={PILLAR_LINE} />}
+          {s.kind === "cover" && !partner && (
             <>
               {/* IMS8 P6: the approved Performance Bar wordmark itself (public/gt3-pb-wordmark.png, white on transparent — the
                   brand's own pixels, never redrawn), on the presenter's dark room. */}
@@ -189,6 +230,9 @@ export default function Present({ vision, onExit, forWhom, exitLabel = "Done", i
           {s.kind === "ways" && (() => {
             const p = vision.programs.find((x) => x.id === s.id)!;
             const steps = phases(vision.plans.filter((x) => x.program_id === p.id));
+            if (partner) {
+              return <PartnerSlide s={s} vision={vision} proposals={proposals} running={running} allPictures={allPictures} openBig={openBig} jumpToPictures={(id) => jumpTo((x) => x.kind === "pictures" && x.id === id)} dueWords={dueWords} pillarLine={PILLAR_LINE} />;
+            }
             return (
               <>
                 <p className="vp-eyebrow">{p.title} · the ways in</p>
@@ -202,6 +246,9 @@ export default function Present({ vision, onExit, forWhom, exitLabel = "Done", i
                         <div key={pl.id} className="vp-chip">
                           <div>{FORMAT[pl.format].mark} {pl.name}</div>
                           <div className="vp-chip-s">{[FORMAT[pl.format].name !== pl.name ? FORMAT[pl.format].name : null, pl.sqft ? `${pl.sqft.toLocaleString("en-US")} sq ft` : null, pl.deal !== "tbd" ? DEAL_WORD[pl.deal] : null].filter(Boolean).join(" · ") || "Size and deal to be set"}</div>
+                          {/* 2026-12-15: the plan's own words — who does what — belong on the pitch: without them a partner saw a
+                              format and a gate but not the proposal itself. */}
+                          {pl.summary && <div className="vp-chip-s">{pl.summary}</div>}
                           {pl.gate && <div className="vp-chip-s"><b>Goes when</b> {pl.gate}</div>}
                         </div>
                       ))}
@@ -217,7 +264,9 @@ export default function Present({ vision, onExit, forWhom, exitLabel = "Done", i
           })()}
           {s.kind === "store" && (() => {
             const l = vision.layouts.find((x) => x.id === s.id)!;
-            return <TourSlide layout={l} focus={focus} setFocus={setFocus} />;
+            // the options this room is drawn for, named on its slide (a partner's link: which way in they're looking at)
+            const usedBy = vision.plans.filter((x) => x.layout_id === l.id).map((x) => x.name);
+            return <TourSlide layout={l} focus={focus} setFocus={setFocus} usedBy={partner ? usedBy : []} />;
           })()}
           {s.kind === "capital" && (
             <>
@@ -240,16 +289,20 @@ export default function Present({ vision, onExit, forWhom, exitLabel = "Done", i
         </div>
       </div>
       {/* IP1.4: said once, on the first slide — on a phone the line took room under every slide after it. */}
+      {big !== null && <PartnerLightbox pics={allPictures} big={big} setBig={setBig} />}
       {at === 0 && <p className="vp-tap">Tap or swipe · ← → on a keyboard</p>}
     </div>,
     document.body,
   );
 }
 const noop = () => () => {};
+/** A room drawn before its space was measured is named so: "Illustrative — …" (or "Illustrative: …"). */
+const upFirst = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+const ILLUSTRATIVE = /^illustrative\b\s*[—:–-]?\s*/i;
 
 // The store, on its slide: the reason for each thing in it, one at a time — and, a tap away, the room with guests moving
 // through it, the way it would run on a busy morning.
-function TourSlide({ layout: l, focus, setFocus }: { layout: Layout; focus: number; setFocus: (f: (n: number) => number) => void }) {
+function TourSlide({ layout: l, focus, setFocus, usedBy = [] }: { layout: Layout; focus: number; setFocus: (f: (n: number) => number) => void; usedBy?: string[] }) {
   const [flowOn, setFlowOn] = useState(false);
   const [perHour, setPerHour] = useState(60);
   const [speed, setSpeed] = useState<Speed>(30);
@@ -258,12 +311,16 @@ function TourSlide({ layout: l, focus, setFocus }: { layout: Layout; focus: numb
   const tour = l.items.filter((i) => i.why);
   const cur = flowOn ? undefined : tour[focus % Math.max(1, tour.length)];
   const sqft = Math.round((l.width_in * l.depth_in) / 144);
+  const illustrative = ILLUSTRATIVE.test(l.name);
   // IMS8 P6: the room in 3D, or its own plan drawn to scale — the same geometry, the Studio's renderer, read-only.
   const [view, setView] = useState<"3d" | "plan">("3d");
   return (
     <>
-      <p className="vp-eyebrow">The room · {sqft.toLocaleString()} sq ft</p>
-      <h2 className="vp-title">{l.name}</h2>
+      {/* 2026-12-15: a room named "Illustrative …" was drawn before the space was measured (a concept for a partner's café):
+          it says so, and states no square footage — its size is a placeholder, not the partner's room. */}
+      <p className="vp-eyebrow">{illustrative ? "Illustrative layout · not measured" : `The room · ${sqft.toLocaleString()} sq ft`}{usedBy.length ? ` · ${usedBy.join(" · ")}` : ""}</p>
+      <h2 className="vp-title">{illustrative ? upFirst(l.name.replace(ILLUSTRATIVE, "")) || l.name : l.name}</h2>
+      {illustrative && <p className="vp-note">Drawn to show the idea, not the actual space: sizes and positions are placeholders until the space is measured.</p>}
       <div className="vp-modes self-start" role="radiogroup" aria-label="How to see the room">
         <button type="button" role="radio" aria-checked={view === "3d"} className={view === "3d" ? "on" : undefined} onClick={() => setView("3d")}>In 3D</button>
         <button type="button" role="radio" aria-checked={view === "plan"} className={view === "plan" ? "on" : undefined} onClick={() => setView("plan")}>The plan, to scale</button>
@@ -290,9 +347,10 @@ function TourSlide({ layout: l, focus, setFocus }: { layout: Layout; focus: numb
               <p>In the door, a turn at the counter, a pour at the taps — then a seat, or a bottle and back out moving.</p>
             </>
           )}
-          <div className="mt-2">
+          {/* an illustrative room runs no guest flow: guests an hour is a capacity claim its placeholder size can't support */}
+          {!illustrative && <div className="mt-2">
             <FlowBar compact on={flowOn} onToggle={() => setFlowOn((o) => !o)} perHour={perHour} onPerHour={setPerHour} speed={speed} onSpeed={setSpeed} frame={flow} />
-          </div>
+          </div>}
         </div>
       </div>
     </>

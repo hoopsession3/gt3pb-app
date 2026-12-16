@@ -34,6 +34,7 @@ import ts from "typescript";
 
 // ── 1. modal layers that are not a <Sheet>, and why ───────────────────────────────────────────
 export const OWN_OVERLAYS = {
+  "components/vision/PartnerSlides.tsx#Picture, full screen": "a plan's picture full screen inside the presenter, like StoryViewer — a tap anywhere or Escape closes it; the deck under it keeps its place",
   "components/StoryViewer.tsx": "a product's photos, full screen — it follows the finger down itself (on the engine) and swipes sideways between photos",
   "components/pass/ThePass.tsx#The Pass": "service mode's working screen, left with Exit or Escape — a stray swipe must not drop the pass mid-rush",
   "components/CommandPalette.tsx#Jump to": "the ⌘K palette — a keyboard surface anchored at the top, closed by Escape or a tap outside",

@@ -42,7 +42,9 @@ async function weigh(path, ssrHtml) {
   try {
     const refs = [...ssrHtml.matchAll(/<script\b([^>]*)\bsrc="(\/_next\/static\/[^"]+\.js)"([^>]*)>/g)].filter((m) => !/\bnomodule\b/i.test(m[1] + m[3])).map((m) => m[2]);
     const css = [...ssrHtml.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*\bhref="(\/_next\/static\/[^"]+\.css)"/g)].map((m) => m[1]);
-    const gz = async (u) => { const r = await fetch(BASE + u); const buf = Buffer.from(await r.arrayBuffer()); return gzipSync(buf).length; };
+    // A file that didn't arrive is not a light one (2026-12-16): a 404's few bytes once let a route measure kilobytes under
+    // its real weight — every file must answer 200 with a body, or the route counts as unweighed and the check fails.
+    const gz = async (u) => { const r = await fetch(BASE + u); const buf = Buffer.from(await r.arrayBuffer()); if (r.status !== 200 || buf.length < 64) throw new Error(`${u} answered ${r.status} with ${buf.length} bytes`); return gzipSync(buf).length; };
     const js = (await Promise.all([...new Set(refs)].map(gz))).reduce((a, b) => a + b, 0);
     const style = (await Promise.all([...new Set(css)].map(gz))).reduce((a, b) => a + b, 0);
     weight.push({ path, w: { js: Math.round(js / 1024), css: Math.round(style / 1024), chunks: new Set(refs).size } });

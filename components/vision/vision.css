@@ -279,3 +279,17 @@ svg .bg{fill:var(--line2)} svg .bg-dark{fill:rgba(245,241,232,.16)}
 .vp-q h3{margin:0;font-family:var(--sans);font-weight:800;font-size:20px;line-height:1.25;color:#c8a661}
 .vp-q-s{margin:0;font-family:var(--sans);font-size:15px;line-height:1.4;color:rgba(245,241,232,.72)}
 .vp-plan figcaption .vp-plan-note{display:block;margin-top:2px;text-transform:none;letter-spacing:0;font-family:var(--sans);font-size:13px}
+
+/* A partner's proposal (lib/visionPartner): the options as cards side by side, a quiet line that nothing is agreed. */
+.vp-brand{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:rgba(245,241,232,.6);align-self:center}
+.vp-note{margin:0;font-family:var(--sans);font-size:13px;line-height:1.45;color:rgba(245,241,232,.56);max-width:62ch}
+@media (max-width:560px){.vp-bar .vp-brand{display:none}}
+.vp-prog-nav button{flex:1;height:3px;border:0;padding:8px 0;background:none;cursor:pointer;position:relative}
+.vp-prog-nav button::before{content:"";position:absolute;left:0;right:0;top:6px;height:3px;border-radius:2px;background:rgba(245,241,232,.18)}
+.vp-prog-nav button.on::before{background:#c8a661}
+.vp-bar,.vp-stage{position:relative;z-index:1}
+
+/* 0478: a plan's pictures in the owner panel */
+.vp-pp-fig{width:220px}
+.vp-pp-img{width:220px;aspect-ratio:16/9;object-fit:cover;border-radius:var(--r-lg)}
+.vp-pp-cap{min-width:240px}

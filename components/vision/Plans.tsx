@@ -9,6 +9,9 @@ import Sheet, { CloseButton, useUnsaved } from "@/components/Sheet";
 import { Segmented } from "@/components/controls";
 import MoneyPanel from "./MoneyPanel";
 import CaseWords from "./CaseWords";
+import dynamic from "next/dynamic";
+// 0478: a plan's pictures — owners and admins, loaded only where they edit (never in a link's read-only view).
+const PlanPictures = dynamic(() => import("./PlanPictures"), { ssr: false });
 import Advisor from "./Advisor";
 import type { PlanCase as CaseData } from "@/lib/visionCaseData";
 import { haptic } from "@/lib/haptics";
@@ -391,6 +394,7 @@ function PlanCase({ plan: p, plans, needs, deps, asks, layouts, canEdit, isOwner
             {waits.length > 0 && <p className="vz-wait">Waits on {waits.map((w) => w.name).join(", ")}</p>}
             {room && <button type="button" className="btn-sec btn-sm self-start" onClick={() => onOpenStore(room.id)}>See its room →</button>}
             <CaseWords plan={p} canEdit={canEdit && !shared} onSaved={onSaved} risks={shared ? (shared.cases[p.id]?.risks ?? []) : undefined} />
+            {canEdit && !shared && <PlanPictures planId={p.id} />}
           </div>
           <div className="flex flex-col gap-2 min-w-0">
             <b className="font-sans">What it needs{mine.length ? ` · ${needsProgress(mine).done} of ${mine.length} done` : ""}</b>

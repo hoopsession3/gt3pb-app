@@ -4,7 +4,7 @@
 // UPDATE only revoked_at), re-checks every authorization, refuses a changed response (PT409) and confirmations that
 // aren't exactly the material findings (PT422), and stores what it fingerprinted — an edit landing mid-publish stays out.
 // The server's material findings are lib/publishReadiness's, id for id. Logs here never print a token.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { fullSchema } from "./fixtures/schema.full.mjs";
@@ -163,7 +163,9 @@ const baseline = (o = {}) => JSON.stringify({ scenarios: { conservative: scen({ 
     const sql = (await q1(`select public.vision_share_internal($1, $2) b`, [t, ["Acme Fixtures", "ab"]])).b;
     ok(`…word for word on "${t}"`, sql === (R.internalWhy(t, ["Acme Fixtures", "ab"]) !== null), { sql, ts: R.internalWhy(t, ["Acme Fixtures", "ab"]) });
   }
-  const notText = (/not \(w\.k = any \(array\[([^\]]+)\]\)\)/.exec(M)?.[1] ?? "").match(/'([^']+)'/g).map((s) => s.slice(1, -1)).sort();
+  // the newest migration that defines the text scan (0478 added 'src': image bytes are no one's words)
+  const MT = readdirSync(join(ROOT, "supabase/migrations")).filter((f) => /^\d{4}_.*\.sql$/.test(f)).sort().map((f) => readFileSync(join(ROOT, "supabase/migrations", f), "utf8")).filter((t) => /function public\.vision_share_texts/.test(t)).pop() ?? M;
+  const notText = (/not \(w\.k = any \(array\[([^\]]+)\]\)\)/.exec(MT)?.[1] ?? "").match(/'([^']+)'/g).map((s) => s.slice(1, -1)).sort();
   ok("the database's non-text keys are lib/sharePreview's NOT_TEXT", JSON.stringify(notText) === JSON.stringify([...SP.NOT_TEXT].sort()), notText.length);
   const words = (/\(\^\|\[\^A-Za-z0-9\]\)\(([^)]+)\)\(\$\|/.exec(M)?.[1] ?? "").replace(/''/g, "'").split("|");
   ok("…its internal words are INTERNAL_WORDS, and its two patterns INTERNAL_RE_SOURCES", JSON.stringify(words) === JSON.stringify([...R.INTERNAL_WORDS]) && M.includes(`t ~ '${R.INTERNAL_RE_SOURCES.email}'`) && M.includes(`t ~ '${R.INTERNAL_RE_SOURCES.phone}'`), words);

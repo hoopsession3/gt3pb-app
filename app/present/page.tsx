@@ -7,6 +7,7 @@ import { useAsyncData } from "@/lib/useAsyncData";
 import { supabase } from "@/lib/supabase";
 import { readShared, type Vision } from "@/lib/visionRead";
 import Present from "@/components/vision/Present";
+import { isPartnerLink } from "@/lib/visionPartner";
 import dynamic from "next/dynamic";
 
 // "See it all" — the roadmap, the ways in and the store to explore — loads only when it's opened: the story comes first,
@@ -35,7 +36,9 @@ export default function PresentPage() {
   return (
     <section className="screen" id="s-present">
       {mode === "story" ? (
-        <Present vision={vision} forWhom={vision.label ?? null} exitLabel="See it all" onExit={() => setMode("explore")} />
+        // A partner's link is the proposal alone: "See it all" opens the internal roadmap and plan screens, which a business
+        // partner has no use for (lib/visionPartner).
+        <Present vision={vision} forWhom={vision.label ?? null} exitLabel="See it all" onExit={isPartnerLink(vision) ? undefined : () => setMode("explore")} />
       ) : (
         <div className="vz">
           <div className="vz-top">

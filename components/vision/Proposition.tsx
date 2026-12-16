@@ -11,13 +11,16 @@ import More from "./More";
 export default function Proposition({ vision }: { vision: Vision }) {
   const pr = useMemo(() => propositionOf(vision), [vision]);
   const t = pr.soughtTotal;
+  const funding = pr.has.sought || pr.has.uses;
   return (
     <>
       <p className="vp-eyebrow">The proposition</p>
       <h2 className="vp-title">What it&apos;s for, and what it needs.</h2>
       <div className="vp-qs grid grid-cols-1 min-[860px]:grid-cols-2 gap-x-8 gap-y-5">
-        <section className="vp-q" aria-label="What is being funded">
-          <h3>What&apos;s being funded</h3>
+        {/* 2026-12-15: a link that asks for no money (a partner's — no asks, no money case) says what's proposed, not
+            what's being funded: "funded" told a café partner they were being asked to invest. */}
+        <section className="vp-q" aria-label={funding ? "What is being funded" : "What is proposed"}>
+          <h3>{funding ? <>What&apos;s being funded</> : <>What&apos;s proposed</>}</h3>
           {pr.funded.map((f) => <p key={f.program} className="vp-lede"><b>{f.program}</b>{f.plans.length ? ` — ${f.plans.join(", ")}` : ""}</p>)}
         </section>
         {pr.has.sought && (

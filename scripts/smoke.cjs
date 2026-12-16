@@ -16338,6 +16338,43 @@ Promise.all(PENDING).then(() => {
   const er = R.resolveRecipe(edited);
   ok("recipe: an edited amount reaches the batch line and the build step, and the yield with it", /8 fl oz DUSK cold brew/.test(er.batch) && /makes 11\.5 fl oz/.test(er.batch)
     && er.brew.some((x) => /^Single mix: 8 fl oz DUSK cold brew.*makes 11\.5 fl oz\. Large batch: 85 fl oz DUSK/.test(x)) && !er.brew.some((x) => /\{\{/.test(x)), er.brew);
+  ok("vision: a link that asks for no money says \"What's proposed\", not \"What's being funded\" (a partner is not an investor)",
+    (() => { const px = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "components/vision/Proposition.tsx"), "utf8");
+      return /const funding = pr\.has\.sought \|\| pr\.has\.uses;/.test(px) && /funding \? <>What&apos;s being funded<\/> : <>What&apos;s proposed<\/>/.test(px); })());
+  ok("vision: the pitch's ways slide shows each plan's own summary (who does what), not just its format and gate",
+    (() => { const px = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "components/vision/Present.tsx"), "utf8");
+      return /\{pl\.summary && <div className="vp-chip-s">\{pl\.summary\}<\/div>\}/.test(px); })());
+  ok("vision: a partner's link (no money, partnership-shaped plans) is told as a proposal — its own slides, no internal roadmap, no See it all",
+    (() => { const rd = (f) => require("node:fs").readFileSync(require("node:path").join(__dirname, "..", f), "utf8");
+      const lp = rd("lib/visionPartner.ts"), px = rd("components/vision/Present.tsx"), pg = rd("app/present/page.tsx");
+      return /if \(v\.showAsks && v\.asks\.length\) return false;/.test(lp) && /if \(v\.cases && Object\.keys\(v\.cases\)\.length\) return false;/.test(lp)
+        && /new Set\(\["tbd", "partnership", "rev_share", "license_fee", "none"\]\)/.test(lp)
+        && /if \(partner\) \{\s*const out: Slide\[\] = \[\{ kind: "cover" \}, \{ kind: "about" \}, \{ kind: "menu" \}\];/.test(px)
+        && !/build the full room once demand is proven[^]*kind === "about"/.test("") && /onExit=\{isPartnerLink\(vision\) \? undefined :/.test(pg)
+        && /nothing here is agreed until both sides put it in writing/.test(rd("components/vision/PartnerSlides.tsx")); })());
+  ok("vision: a partner's own slides, pictures and styles load only for a partner's link — next/dynamic from Present, their styles in partner.css, none in vision.css (2026-12-16: /present's first load +1 KB, not +2.5)",
+    (() => { const rd = (f) => require("node:fs").readFileSync(require("node:path").join(__dirname, "..", f), "utf8");
+      const px = rd("components/vision/Present.tsx"), ps = rd("components/vision/PartnerSlides.tsx"), vc = rd("components/vision/vision.css"), pc = rd("components/vision/partner.css");
+      return /const PartnerSlide = dynamic\(\(\) => import\("\.\/PartnerSlides"\)/.test(px) && !/^import (?!type )[^\n]*from "\.\/PartnerSlides";$/m.test(px)
+        && /^import "\.\/partner\.css";$/m.test(ps) && /\.vp-lb\{/.test(pc) && /\.vp-pic\{/.test(pc) && !/\.vp-lb\{|\.vp-pic\{|\.vp-opt\{|\.vp-hero\{/.test(vc)
+        && !/IMAGE_KIND_WORD|from "@\/lib\/drinks"/.test(px); })());
+  ok("vision: a room named \"Illustrative …\" says it isn't measured and states no square footage; a partner sees which options it's drawn for",
+    (() => { const px = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "components/vision/Present.tsx"), "utf8");
+      return /illustrative \? "Illustrative layout · not measured" : `The room · \$\{sqft\.toLocaleString\(\)\} sq ft`/.test(px) && /const ILLUSTRATIVE = \/\^illustrative/.test(px)
+        && /usedBy=\{partner \? usedBy : \[\]\}/.test(px); })());
+  ok("capabilities: every vision tab is on the capability map (docs/CAPABILITIES.md) and AGENTS.md sends planners there first",
+    (() => { const rd = (f) => require("node:fs").readFileSync(require("node:path").join(__dirname, "..", f), "utf8");
+      const tabs = [...rd("components/vision/VisionApp.tsx").matchAll(/\{ key: "[a-z]+"(?: as const)?, label: "([^"]+)" \}/g)].map((m) => m[1]);
+      const map = rd("docs/CAPABILITIES.md");
+      return tabs.length >= 8 && tabs.every((t) => map.includes(`| ${t} |`)) && /docs\/CAPABILITIES\.md/.test(rd("AGENTS.md")); })());
+  ok("0478: a plan's pictures ride the published revision, a deleted one leaves the link at once, image bytes are never scanned as words, and signed-out people can't read the table",
+    (() => { const rd = (f) => require("node:fs").readFileSync(require("node:path").join(__dirname, "..", f), "utf8");
+      const m = rd("supabase/migrations/0478_a_plan_shows_its_pictures.sql");
+      return /alter function public\.vision_share_payload\(public\.vision_shares\) rename to vision_share_payload_0467;/.test(m)
+        && /alter function public\.vision_share_live\(public\.vision_shares\) rename to vision_share_live_0472;/.test(m)
+        && /where exists \(select 1 from public\.vision_plan_images i where i\.id = \(im ->> 'id'\)::uuid/.test(m)
+        && /revoke all on public\.vision_plan_images from public, anon;/.test(m) && /'deal', 'src'\]\)\)/.test(m)
+        && /"deal", "src"\]\);/.test(rd("lib/sharePreview.ts")) && /\^data:image\\\/\(webp\|jpeg\|png\);base64,/.test(rd("lib/visionRead.ts")); })());
   ok("recipe: a step that types a table amount by hand is caught; the syrup's own preparation is not", R.repeatedQuantities({ ...sm, brew: [...sm.brew, "Add 2 fl oz A2 goat milk."] }).length === 1
     && R.repeatedQuantities(sm).length === 0);
   ok("recipe: every structured recipe in the cookbook takes its quantities from its amounts (none typed twice)", Object.values(CB).every((b) => R.quantityReport(b).repeated === 0));
