@@ -1,0 +1,316 @@
+// THE AI GATEWAY CLIENT (released apart from the Design Studio work, 2026-12-16). Server side only. One door to Vercel AI
+// Gateway's OpenAI-compatible endpoint, so the provider behind a model can change without the callers changing.
+//
+// ┌─ PAID INFERENCE IS NOT REACHABLE IN THIS RELEASE ────────────────────────────────────────────────────────────────────┐
+// │ No route imports chatJson, imageEdit or imageGenerate (scripts/routes.aigateway.test.mjs fails the build if one     │
+// │ does). The only route that imports this file is app/api/ai-gateway/status, and it calls gatewayStatus alone: a      │
+// │ NON-BILLABLE GET of /v1/credits. Turning paid inference on requires a separate, approved release that brings a      │
+// │ database-backed reservation ledger (a durable SpendReserver: reserve / settle / release in Postgres, per tenant);   │
+// │ an in-memory reserver is not acceptable for that release.                                                          │
+// └─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+//
+// The rules this file enforces before a single byte of paid inference leaves the server — in this order, each one before
+// any network:
+//   1. The kill switch. AI_SPEND_PAUSED is ON unless it says exactly "false": unset, empty or anything else is paused and
+//      throws PausedError. A paused GT3 spends nothing.
+//   2. The allowlist. Only a model listed in MODELS, with its worst-case unit prices, can be called (UnknownModelError).
+//   3. The tags. Every call is attributed (entity, opportunity, capability, model, operation); a tag that is missing or
+//      isn't a short id is refused (TagError). They go to the gateway as providerOptions.gateway.tags (its custom
+//      reporting) and come back to the caller with the result.
+//   4. The reservation. The caller hands in a SpendReserver. Its reserve(worstCase) must return an id before dispatch;
+//      no reserver, a throw, or an empty id means no request (NoReservationError). A 2xx answer is SETTLED at its
+//      reported usage (at the worst case when the answer carries none); a refused or failed request is RELEASED.
+//   5. No automatic retries and no fallbacks: one call is one request to one model. A caller that tries again makes a new
+//      call, so a new reservation.
+//   6. Zero data retention: providerOptions.gateway.zeroDataRetention is sent true unless a caller turns it off; the
+//      gateway then routes only to providers with a ZDR agreement (or refuses with no_zdr_providers_available).
+//
+// Credentials: Vercel OIDC (workload identity), no personal key. For paid calls the token comes ONLY from
+// lib/vercelOidc's platformOidcToken(), which reads the platform's request context (or the function's VERCEL_OIDC_TOKEN)
+// and returns a token only when its claims bind to this team, project, environment and deployment. Whatever source is
+// used (a test's getter included), credential() re-checks the binding: there is no unchecked fallback. This file imports
+// no package, keeps no token and never reads a request header for one. AI_GATEWAY_API_KEY, if set, overrides for chatJson only; the status read never uses it (it reports
+// on workload identity). This file never logs, returns or throws a token.
+
+import { errorMessage } from "./errorMessage";
+import { bindingProblem, platformOidcToken } from "./vercelOidc";
+
+export const GATEWAY_BASE = "https://ai-gateway.vercel.sh/v1";
+
+// ── the allowlist: worst-case unit prices, in US cents ─────────────────────────────────────────────────────────────────
+// Prices are the dearest rate the gateway lists for the model (input priced at its cache-write rate where one exists),
+// so a reservation is never smaller than the bill. CONFIRM against the gateway's model list before spend is turned on.
+export type TextModel = { kind: "text"; inCentsPerMTok: number; outCentsPerMTok: number; maxOutputTokens: number; zdr: boolean };
+export type ImageModel = { kind: "image"; centsPerImage: number; zdr: boolean };
+export type ModelInfo = TextModel | ImageModel;
+export const MODELS: Readonly<Record<string, ModelInfo>> = {
+  "anthropic/claude-sonnet-5": { kind: "text", inCentsPerMTok: 375, outCentsPerMTok: 1500, maxOutputTokens: 4096, zdr: true },
+  "anthropic/claude-haiku-4.5": { kind: "text", inCentsPerMTok: 125, outCentsPerMTok: 500, maxOutputTokens: 4096, zdr: true },
+  "google/gemini-3-pro-image": { kind: "image", centsPerImage: 15, zdr: false },
+};
+
+/** A token is at least one byte, so a request's bytes bound its input tokens; FRAME_TOKENS covers the chat framing. */
+export const FRAME_TOKENS = 1024;
+
+// ── errors (typed, so a route can say what happened without a message match) ───────────────────────────────────────
+export class GatewayError extends Error {
+  constructor(public code: string, message: string, public status?: number) { super(message); this.name = "GatewayError"; }
+}
+export class PausedError extends GatewayError { constructor() { super("paused", "AI spend is paused (AI_SPEND_PAUSED)."); this.name = "PausedError"; } }
+export class UnknownModelError extends GatewayError { constructor(m: string) { super("unknown_model", `Model not on the allowlist: ${m.slice(0, 80)}`); this.name = "UnknownModelError"; } }
+export class TagError extends GatewayError { constructor(m: string) { super("bad_tags", m); this.name = "TagError"; } }
+export class NoReservationError extends GatewayError { constructor(m = "No spend reservation: nothing was sent.") { super("no_reservation", m); this.name = "NoReservationError"; } }
+export class NoCredentialError extends GatewayError { constructor() { super("no_credential", "No gateway credential (a Vercel OIDC token or AI_GATEWAY_API_KEY)."); this.name = "NoCredentialError"; } }
+export class SchemaError extends GatewayError { constructor(m: string) { super("bad_output", m); this.name = "SchemaError"; } }
+
+// ── attribution ───────────────────────────────────────────────────────────────────────────────────────────────────
+export type Tags = { entity: string; opportunity: string; capability: string; model: string; operation: string };
+const TAG_VALUE = /^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,79}$/;
+export function checkTags(t: Partial<Tags> | null | undefined, model: string, operation: string): Tags {
+  const tags = { entity: t?.entity, opportunity: t?.opportunity, capability: t?.capability, model, operation } as Record<string, unknown>;
+  for (const [k, v] of Object.entries(tags)) {
+    if (typeof v !== "string" || !TAG_VALUE.test(v)) throw new TagError(`Tag "${k}" must be a short id (letters, digits, _.:/-).`);
+  }
+  return tags as Tags;
+}
+export const gatewayTags = (t: Tags) => (Object.keys(t) as (keyof Tags)[]).map((k) => `${k}:${t[k]}`);
+
+// ── the reservation contract ────────────────────────────────────────────────────────────────────────────────────────
+export type Reservation = { worstCaseCents: number; model: string; operation: string; tags: Tags };
+export interface SpendReserver {
+  /** Hold the worst case against a budget. Returns the reservation's id; throws (or returns "") when it can't fit. */
+  reserve(r: Reservation): Promise<string>;
+  /** The call was answered: replace the hold with what it cost. */
+  settle(id: string, actualCents: number): Promise<void>;
+  /** The call failed or was refused before it could cost anything: drop the hold. */
+  release(id: string, reason: string): Promise<void>;
+}
+
+export type Deps = {
+  reserver: SpendReserver;
+  fetch?: typeof fetch;
+  env?: Record<string, string | undefined>;
+  /** A source of the OIDC token (tests). Without it, platformOidcToken() is read. Either way the token must bind. */
+  token?: string | null | (() => Promise<string | undefined> | string | undefined);
+  timeoutMs?: number;
+};
+
+/** Spend is on only when AI_SPEND_PAUSED is exactly "false": no trimming, no case folding — " FALSE " and "False" stay paused. */
+export const spendPaused = (env: Record<string, string | undefined>) => env.AI_SPEND_PAUSED !== "false";
+
+async function credential(d: Deps, env: Record<string, string | undefined>): Promise<string> {
+  const key = env.AI_GATEWAY_API_KEY?.trim();
+  if (key) return key;
+  const bindEnv = { VERCEL_OIDC_TOKEN: env.VERCEL_OIDC_TOKEN, VERCEL_ENV: env.VERCEL_ENV, VERCEL_DEPLOYMENT_ID: env.VERCEL_DEPLOYMENT_ID };
+  let t: string | null | undefined;
+  try { t = typeof d.token === "function" ? await d.token() : d.token != null ? d.token : platformOidcToken(d.env ? bindEnv : undefined); } catch { t = null; }
+  const tok = typeof t === "string" ? t.trim() : "";
+  // Re-checked whatever the source: a token that does not bind to this workload is no credential.
+  if (!tok || bindingProblem(tok, bindEnv) !== null) throw new NoCredentialError();
+  return tok;
+}
+
+type Prepared = { env: Record<string, string | undefined>; info: ModelInfo; tags: Tags };
+/** Steps 1–3: everything that must be true before a reservation is asked for. Throws; never touches the network. */
+function prepare(d: Deps | undefined, model: string, operation: string, tags: Partial<Tags>, kind: ModelInfo["kind"]): Prepared {
+  if (typeof window !== "undefined") throw new GatewayError("client_side", "The AI gateway is server side only.");
+  // The switches and platform facts this file reads, by name (scripts/env.audit.mjs holds them declared in lib/envSchema).
+  // The OIDC token itself is read only through lib/vercelOidc (never from the process here), and must bind (credential()).
+  const env = d?.env ?? {
+    AI_SPEND_PAUSED: process.env.AI_SPEND_PAUSED, AI_GATEWAY_API_KEY: process.env.AI_GATEWAY_API_KEY,
+    VERCEL_ENV: process.env.VERCEL_ENV, VERCEL_DEPLOYMENT_ID: process.env.VERCEL_DEPLOYMENT_ID,
+  };
+  if (spendPaused(env)) throw new PausedError();
+  const info = Object.prototype.hasOwnProperty.call(MODELS, model) ? MODELS[model] : undefined;
+  if (!info || info.kind !== kind) throw new UnknownModelError(model);
+  return { env, info, tags: checkTags(tags, model, operation) };
+}
+
+async function reserveOrRefuse(d: Deps | undefined, r: Reservation): Promise<string> {
+  if (!d?.reserver || typeof d.reserver.reserve !== "function") throw new NoReservationError();
+  if (!Number.isFinite(r.worstCaseCents) || r.worstCaseCents <= 0) throw new NoReservationError("The worst case could not be bounded: nothing was sent.");
+  let id: string;
+  try { id = await d.reserver.reserve(r); } catch (e) { throw new NoReservationError(`The reservation was refused: ${errorMessage(e, 120)}`); }
+  if (typeof id !== "string" || !id) throw new NoReservationError();
+  return id;
+}
+
+// ── the request's workload identity ──────────────────────────────────────────────────────────────────────────────
+/** The workload's OIDC token, from the getter the route hands in — lib/vercelOidc's platformOidcToken, which reads
+ *  Vercel's request context, not anything the client sent. Null when it has none or fails; its error (which could name
+ *  the token's state) is dropped, never passed on. */
+export async function oidcTokenVia(get: () => Promise<string> | string): Promise<string | null> {
+  try {
+    const t = await get();
+    return typeof t === "string" && t.trim() ? t.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+// ── the status read: authenticated or not, and nothing billable ─────────────────────────────────────────────────────
+// GET /v1/credits is an account read (the team's balance), not inference: it costs nothing. It is the one gateway call
+// this release can make. What comes back to the route is four facts and a yes/no — never the token, never a balance.
+export type GatewayStatus = {
+  authenticated: boolean;
+  /** The gateway's HTTP status; 0 when no request was made (no token) or none came back (network, timeout). */
+  status: number;
+  workloadIdentity: "vercel-oidc" | "none";
+  spendPaused: boolean;
+  /** Whether the balance is above zero, when the gateway said; null when it didn't (or the read was refused). */
+  hasCredits: boolean | null;
+};
+export async function gatewayStatus(o: { token: string | null | undefined; spendPaused: boolean; fetch?: typeof fetch; timeoutMs?: number }): Promise<GatewayStatus> {
+  if (typeof window !== "undefined") throw new GatewayError("client_side", "The AI gateway is server side only.");
+  const token = typeof o.token === "string" ? o.token.trim() : "";
+  const base = { spendPaused: o.spendPaused === true, hasCredits: null } as const;
+  if (!token) return { ...base, authenticated: false, status: 0, workloadIdentity: "none" };
+  const f = o.fetch ?? fetch;
+  let res: Response;
+  try {
+    res = await f(`${GATEWAY_BASE}/credits`, {
+      method: "GET",
+      headers: { authorization: `Bearer ${token}`, accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(o.timeoutMs ?? 10_000),
+    });
+  } catch {
+    return { ...base, authenticated: false, status: 0, workloadIdentity: "vercel-oidc" };
+  }
+  const status = Number.isInteger(res.status) ? res.status : 0;
+  if (!res.ok) return { ...base, authenticated: false, status, workloadIdentity: "vercel-oidc" };
+  let hasCredits: boolean | null = null;
+  try {
+    const b = (await res.json()) as { balance?: unknown } | null;
+    const n = typeof b?.balance === "number" ? b.balance : typeof b?.balance === "string" && b.balance.trim() ? Number(b.balance) : NaN;
+    hasCredits = Number.isFinite(n) ? n > 0 : null;
+  } catch { hasCredits = null; }
+  return { authenticated: true, status, workloadIdentity: "vercel-oidc", spendPaused: base.spendPaused, hasCredits };
+}
+
+// ── chatJson: a schema-constrained answer from a text model ─────────────────────────────────────────────────────────
+export type JsonSchema = {
+  type?: "object" | "array" | "string" | "number" | "integer" | "boolean" | "null";
+  properties?: Record<string, JsonSchema>; required?: string[]; additionalProperties?: boolean;
+  items?: JsonSchema; maxItems?: number; minItems?: number; enum?: unknown[]; maxLength?: number; minLength?: number;
+  minimum?: number; maximum?: number; description?: string;
+};
+export type ChatJsonRequest = {
+  model: string; operation: string; tags: Omit<Tags, "model" | "operation">;
+  system: string; user: string; schema: JsonSchema; toolName: string; toolDescription?: string;
+  maxOutputTokens?: number; zeroDataRetention?: boolean;
+};
+export type ChatJsonResult<T> = { data: T; tags: Tags; reservationId: string; worstCaseCents: number; actualCents: number; usage: { input: number | null; output: number | null } };
+
+/** The body the gateway receives (exported so a test, and the bound, see exactly what is sent). */
+export function chatBody(req: ChatJsonRequest, tags: Tags, maxOut: number) {
+  return {
+    model: req.model,
+    messages: [{ role: "system", content: req.system }, { role: "user", content: req.user }],
+    tools: [{ type: "function", function: { name: req.toolName, description: req.toolDescription ?? "", parameters: req.schema } }],
+    tool_choice: { type: "function", function: { name: req.toolName } },
+    max_tokens: maxOut,
+    temperature: 0,
+    stream: false,
+    providerOptions: { gateway: { tags: gatewayTags(tags), user: tags.entity, zeroDataRetention: req.zeroDataRetention !== false } },
+  };
+}
+export const textWorstCaseCents = (bodyBytes: number, maxOut: number, m: TextModel) =>
+  ((bodyBytes + FRAME_TOKENS) * m.inCentsPerMTok + maxOut * m.outCentsPerMTok) / 1e6;
+
+export async function chatJson<T = unknown>(req: ChatJsonRequest, d: Deps): Promise<ChatJsonResult<T>> {
+  const p = prepare(d, req.model, req.operation, req.tags, "text");
+  const info = p.info as TextModel;
+  if (req.zeroDataRetention !== false && !info.zdr) throw new GatewayError("no_zdr", "This model has no zero-data-retention route.");
+  const maxOut = Math.min(info.maxOutputTokens, Math.max(1, Math.floor(req.maxOutputTokens ?? info.maxOutputTokens)));
+  const body = JSON.stringify(chatBody(req, p.tags, maxOut));
+  const worst = textWorstCaseCents(new TextEncoder().encode(body).length, maxOut, info);
+  const token = await credential(d, p.env);                       // before the hold: no credential, no reservation
+  const id = await reserveOrRefuse(d, { worstCaseCents: worst, model: req.model, operation: req.operation, tags: p.tags });
+  const f = d.fetch ?? fetch;
+  let res: Response;
+  try {
+    res = await f(`${GATEWAY_BASE}/chat/completions`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "x-gt3-operation": p.tags.operation, "x-gt3-capability": p.tags.capability },
+      body,
+      signal: AbortSignal.timeout(d.timeoutMs ?? 60_000),
+    });
+  } catch (e) {
+    await d.reserver.release(id, "network");
+    throw new GatewayError("network", `The gateway could not be reached: ${String((e as Error)?.name ?? "error")}`);
+  }
+  if (!res.ok) {
+    await d.reserver.release(id, `http_${res.status}`);
+    let type = "";
+    try { type = String(((await res.json()) as { type?: string })?.type ?? ""); } catch { /* no body */ }
+    throw new GatewayError(type || "http", `The gateway refused the call (${res.status}${type ? `, ${type}` : ""}).`, res.status);
+  }
+  // Answered: it cost something. Settle before looking at what came back, so a bad answer is still paid for, once.
+  let json: { usage?: { prompt_tokens?: number; completion_tokens?: number }; choices?: { message?: { tool_calls?: { function?: { name?: string; arguments?: string } }[] } }[] } | null = null;
+  try { json = await res.json(); } catch { json = null; }
+  const inT = num(json?.usage?.prompt_tokens), outT = num(json?.usage?.completion_tokens);
+  const actual = inT != null && outT != null ? Math.min(worst, (inT * info.inCentsPerMTok + outT * info.outCentsPerMTok) / 1e6) : worst;
+  await d.reserver.settle(id, actual);
+  const call = json?.choices?.[0]?.message?.tool_calls?.[0]?.function;
+  if (!call || call.name !== req.toolName || typeof call.arguments !== "string") throw new SchemaError("The model didn't answer with the required tool call.");
+  let data: unknown;
+  try { data = JSON.parse(call.arguments); } catch { throw new SchemaError("The model's answer isn't JSON."); }
+  const errs = validateJson(data, req.schema);
+  if (errs.length) throw new SchemaError(`The model's answer doesn't fit the schema: ${errs.slice(0, 3).join("; ")}`);
+  return { data: data as T, tags: p.tags, reservationId: id, worstCaseCents: worst, actualCents: actual, usage: { input: inT, output: outT } };
+}
+const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? x : null);
+
+// ── images: the same guard path; not wired to a provider yet ───────────────────────────────────────────────────────
+export type ImageRequest = { model: string; tags: Omit<Tags, "model" | "operation">; prompt: string; sourceRefs?: string[]; count?: number };
+async function imageGuarded(op: "image_edit" | "image_generate", req: ImageRequest, d: Deps): Promise<never> {
+  const p = prepare(d, req.model, op, req.tags, "image");
+  const n = Math.min(4, Math.max(1, Math.floor(req.count ?? 1)));
+  await credential(d, p.env);
+  const id = await reserveOrRefuse(d, { worstCaseCents: (p.info as ImageModel).centsPerImage * n, model: req.model, operation: op, tags: p.tags });
+  // Not implemented: the hold is dropped and nothing is sent. Wiring this is its own reviewed change.
+  await d.reserver.release(id, "not_implemented");
+  throw new GatewayError("not_implemented", `${op} isn't wired to the gateway yet; nothing was sent.`);
+}
+export const imageEdit = (req: ImageRequest, d: Deps) => imageGuarded("image_edit", req, d);
+export const imageGenerate = (req: ImageRequest, d: Deps) => imageGuarded("image_generate", req, d);
+
+// ── a small JSON-schema check (the subset the schemas here use) ────────────────────────────────────────────────────
+export function validateJson(v: unknown, s: JsonSchema, path = "$"): string[] {
+  const out: string[] = [];
+  if (s.enum && !s.enum.some((e) => e === v)) return [`${path} is not one of the allowed values`];
+  switch (s.type) {
+    case undefined: break;
+    case "object": {
+      if (!v || typeof v !== "object" || Array.isArray(v)) return [`${path} should be an object`];
+      const o = v as Record<string, unknown>;
+      for (const r of s.required ?? []) if (!Object.prototype.hasOwnProperty.call(o, r)) out.push(`${path}.${r} is required`);
+      for (const k of Object.keys(o)) {
+        const sub = s.properties && Object.prototype.hasOwnProperty.call(s.properties, k) ? s.properties[k] : undefined;
+        if (sub) out.push(...validateJson(o[k], sub, `${path}.${k}`));
+        else if (s.additionalProperties === false) out.push(`${path}.${k} is not allowed`);
+      }
+      break;
+    }
+    case "array":
+      if (!Array.isArray(v)) return [`${path} should be an array`];
+      if (s.maxItems != null && v.length > s.maxItems) out.push(`${path} has more than ${s.maxItems} items`);
+      if (s.minItems != null && v.length < s.minItems) out.push(`${path} has fewer than ${s.minItems} items`);
+      if (s.items) v.forEach((x, i) => out.push(...validateJson(x, s.items!, `${path}[${i}]`)));
+      break;
+    case "string":
+      if (typeof v !== "string") return [`${path} should be a string`];
+      if (s.maxLength != null && v.length > s.maxLength) out.push(`${path} is too long`);
+      if (s.minLength != null && v.length < s.minLength) out.push(`${path} is too short`);
+      break;
+    case "number": case "integer":
+      if (typeof v !== "number" || !Number.isFinite(v) || (s.type === "integer" && !Number.isInteger(v))) return [`${path} should be a ${s.type}`];
+      if (s.minimum != null && v < s.minimum) out.push(`${path} is below ${s.minimum}`);
+      if (s.maximum != null && v > s.maximum) out.push(`${path} is above ${s.maximum}`);
+      break;
+    case "boolean": if (typeof v !== "boolean") out.push(`${path} should be a boolean`); break;
+    case "null": if (v !== null) out.push(`${path} should be null`); break;
+  }
+  return out;
+}

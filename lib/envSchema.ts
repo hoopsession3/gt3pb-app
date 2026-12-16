@@ -77,6 +77,8 @@ export const ENV: readonly EnvEntry[] = [
   { name: "NEXT_PUBLIC_GOOGLE_WALLET", side: "public", need: "display", what: "Add to Google Wallet is offered (\"1\", the web only)" },
   // ── partners ──
   { name: "ANTHROPIC_API_KEY", side: "server", need: "feature", what: "the AI helpers (Ask GT3, the brew and event planners, captions)" },
+  { name: "AI_SPEND_PAUSED", side: "server", need: "display", what: "the AI gateway's kill switch (lib/aiGateway): paused unless exactly \"false\" — unset means no paid gateway call is made" },
+  { name: "AI_GATEWAY_API_KEY", side: "server", need: "display", what: "an override credential for the AI gateway; normally unset (the gateway uses Vercel OIDC)" },
   { name: "APLIIQ_APP_KEY", side: "server", need: "feature", what: "the merch printer (Apliiq) — orders and the catalog" },
   { name: "APLIIQ_SHARED_SECRET", side: "server", need: "feature", what: "Apliiq's signature on its webhooks" },
   { name: "CANVA_ACCESS_TOKEN", side: "server", need: "feature", what: "Studio's designs made in Canva" },
@@ -102,6 +104,7 @@ export const ENV: readonly EnvEntry[] = [
   { name: "VERCEL_ENV", side: "server", need: "platform", what: "set by Vercel: production, preview or development" },
   { name: "VERCEL_GIT_COMMIT_SHA", side: "server", need: "platform", what: "set by Vercel: the commit being served" },
   { name: "VERCEL_GIT_COMMIT_REF", side: "server", need: "platform", what: "set by Vercel: the branch being served" },
+  { name: "VERCEL_OIDC_TOKEN", side: "server", need: "platform", what: "set by Vercel when the project's OIDC is on: this invocation's workload identity (lib/vercelOidc) — the AI gateway's credential" },
   { name: "VERCEL_DEPLOYMENT_ID", side: "server", need: "platform", what: "set by Vercel: the deployment" },
   { name: "NODE_ENV", side: "server", need: "platform", what: "set by Next.js" },
   { name: "NEXT_RUNTIME", side: "server", need: "platform", what: "set by Next.js: nodejs or edge" },
