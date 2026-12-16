@@ -16351,7 +16351,13 @@ Promise.all(PENDING).then(() => {
         && /new Set\(\["tbd", "partnership", "rev_share", "license_fee", "none"\]\)/.test(lp)
         && /if \(partner\) \{\s*const out: Slide\[\] = \[\{ kind: "cover" \}, \{ kind: "about" \}, \{ kind: "menu" \}\];/.test(px)
         && !/build the full room once demand is proven[^]*kind === "about"/.test("") && /onExit=\{isPartnerLink\(vision\) \? undefined :/.test(pg)
-        && /nothing here is agreed until both sides put it in writing/.test(px); })());
+        && /nothing here is agreed until both sides put it in writing/.test(rd("components/vision/PartnerSlides.tsx")); })());
+  ok("vision: a partner's own slides, pictures and styles load only for a partner's link — next/dynamic from Present, their styles in partner.css, none in vision.css (2026-12-16: /present's first load +1 KB, not +2.5)",
+    (() => { const rd = (f) => require("node:fs").readFileSync(require("node:path").join(__dirname, "..", f), "utf8");
+      const px = rd("components/vision/Present.tsx"), ps = rd("components/vision/PartnerSlides.tsx"), vc = rd("components/vision/vision.css"), pc = rd("components/vision/partner.css");
+      return /const PartnerSlide = dynamic\(\(\) => import\("\.\/PartnerSlides"\)/.test(px) && !/^import (?!type )[^\n]*from "\.\/PartnerSlides";$/m.test(px)
+        && /^import "\.\/partner\.css";$/m.test(ps) && /\.vp-lb\{/.test(pc) && /\.vp-pic\{/.test(pc) && !/\.vp-lb\{|\.vp-pic\{|\.vp-opt\{|\.vp-hero\{/.test(vc)
+        && !/IMAGE_KIND_WORD|from "@\/lib\/drinks"/.test(px); })());
   ok("vision: a room named \"Illustrative …\" says it isn't measured and states no square footage; a partner sees which options it's drawn for",
     (() => { const px = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "components/vision/Present.tsx"), "utf8");
       return /illustrative \? "Illustrative layout · not measured" : `The room · \$\{sqft\.toLocaleString\(\)\} sq ft`/.test(px) && /const ILLUSTRATIVE = \/\^illustrative/.test(px)
