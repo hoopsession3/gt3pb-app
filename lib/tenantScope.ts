@@ -55,5 +55,13 @@ export const FOUNDING_TENANT = "00000000-0000-0000-0000-000000000001";
 export const integrationTenant = (): string =>
   process.env.GT3_INTEGRATION_TENANT_ID?.trim() || FOUNDING_TENANT;
 
+/**
+ * Is this the founding business? (0480) The founding business's keyed tables — subscription_plans, os_workstreams,
+ * markets, site_copy, spend_categories, kpi_snapshots, inspection_research_jobs … — have global keys and no tenant_id,
+ * so under the service role (which bypasses 0480's "business boundary" policy) a route reads or writes them only when
+ * the business it acts for is the founding one. A second business gets nothing from them until they are re-keyed.
+ */
+export const isFoundingTenant = (t: string | null | undefined): boolean => t === FOUNDING_TENANT;
+
 /** True when a value looks like the uuid a tenant id is, so a mistyped env var fails loudly. */
 export const isTenantId = (v: unknown): v is string => isUuid(v);

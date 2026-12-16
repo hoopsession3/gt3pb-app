@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { after } from "next/server";
-import { staffFromRequest, userFromRequest } from "@/lib/apiAuth";
+import { staffFromRequest, tenantFromRequest, userFromRequest } from "@/lib/apiAuth";
+import { isFoundingTenant } from "@/lib/tenantScope";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { callClaude, anthropicEnabled, MODELS, type ClaudeMsg, type ToolDef } from "@/lib/anthropic";
 import { claimSafeDeep } from "@/lib/claimGuard";
@@ -146,6 +147,11 @@ async function reapStale(state: string) {
 
 async function post(req: Request) {
   if (!(await staffFromRequest(req))) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  // 0480: inspection research jobs are the founding business's (no tenant_id yet) and the tasks land on an event the
+  // service role would otherwise take on trust. Another business is told so, not served the founding business's jobs.
+  const tenant = await tenantFromRequest(req);
+  if (!tenant) return NextResponse.json({ ok: false, error: "no tenant on this session" }, { status: 401 });
+  if (!isFoundingTenant(tenant)) return NextResponse.json({ ok: false, error: "Inspection research isn't set up for this business yet." }, { status: 403 });
   if (!anthropicEnabled()) return NextResponse.json({ ok: false, error: "AI not configured (set ANTHROPIC_API_KEY)" }, { status: 503 });
   if (!supabaseAdmin) return NextResponse.json({ ok: false }, { status: 503 });
 
@@ -159,6 +165,12 @@ async function post(req: Request) {
   const county = String(body.county ?? "").trim().replace(/[^A-Za-z .'-]/g, "").trim().slice(0, 60);
   const event_id = String(body.event_id ?? "").trim();
   if (!state) return NextResponse.json({ ok: false, error: "state required" }, { status: 400 });
+  // The checklist lands on this event's prep under the service role: it has to be the caller's business's event.
+  if (event_id) {
+    // scoped-by: tenant_id
+    const { data: ev } = await supabaseAdmin.from("events").select("id").eq("id", event_id).eq("tenant_id", tenant).maybeSingle();
+    if (!ev) return NextResponse.json({ ok: false, error: "No such event." }, { status: 404 });
+  }
   const place = `${county ? `${county} County, ` : ""}${state}`;
 
   // Already researched? If we have active jurisdiction-specific rows, brief from records — no web search.

@@ -97,12 +97,13 @@ export function migrationFiles() {
 }
 
 /** A PGlite with every migration applied — or, with `before: "0353"`, every one before that number
- * (the schema as production had it, for a test that shows what a migration changed). Throws with the
- * file that would not load. */
-export async function fullSchema({ before } = {}) {
+ * (the schema as production had it, for a test that shows what a migration changed). `skip` leaves out
+ * files by name prefix (e.g. ["0474"] — a migration supabase/held.json holds, so the replay is production's
+ * shape rather than the directory's). Throws with the file that would not load. */
+export async function fullSchema({ before, skip = [] } = {}) {
   const db = new PGlite({ extensions: { pg_trgm, pgcrypto } });
   await db.exec(SUPABASE_STANDINS);
-  for (const f of migrationFiles().filter((f) => !before || f < before)) {
+  for (const f of migrationFiles().filter((f) => (!before || f < before) && !skip.some((p) => f.startsWith(p)))) {
     const sql = readFileSync(join(DIR, f), "utf8").replace(/create extension if not exists pg_cron[^;]*;/gi, "");
     try { await db.exec(sql); }
     catch (e) { throw new Error(`fullSchema: ${f} would not load — ${String(e.message || e).split("\n")[0]}`); }

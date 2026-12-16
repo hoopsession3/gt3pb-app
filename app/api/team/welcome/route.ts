@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { isFoundingTenant } from "@/lib/tenantScope";
 import { ownerFromRequest, staffFromRequest, tenantFromRequest, userFromRequest } from "@/lib/apiAuth";
 import { accountEmail } from "@/lib/notify";
 import { tellCustomer } from "@/lib/customerMessage";
@@ -32,8 +33,9 @@ export const runtime = "nodejs";
 type Person = { id: string; display_name: string | null; role: string; market: string | null; leads_market: string | null };
 async function crewFacts(tenant: string, person: Person) {
   if (!supabaseAdmin) return { city: null as string | null, leadsCity: false, cityLead: null as string | null, owners: [] as string[] };
-  // scoped-by: markets are shared reference rows; the lead is read inside this tenant
-  const { data: m } = person.market
+  // scoped-by: markets are the founding business's (0480, keyed by slug, no tenant_id) — a city's name is read only for
+  // the founding business's crew; the lead is read inside this tenant
+  const { data: m } = person.market && isFoundingTenant(tenant)
     ? await supabaseAdmin.from("markets").select("name").eq("slug", person.market).maybeSingle()
     : { data: null };
   const { data: lead } = person.market && person.leads_market !== person.market

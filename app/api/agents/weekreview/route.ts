@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminFromRequest, callerClient, tenantFromRequest, userFromRequest } from "@/lib/apiAuth";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { isFoundingTenant } from "@/lib/tenantScope";
 import { moneyRound } from "@/lib/money";
 import { addDays, etToday } from "@/lib/dates";
 import { daysBetween } from "@/lib/dayWords";
@@ -82,8 +83,12 @@ async function post(req: Request) {
     taskCount(   // finished this week
       supabaseAdmin.from("event_tasks").select("id", { count: "exact", head: true }).eq("tenant_id", tenant).eq("done", true).gte("done_at", wk.fromAt),
       supabaseAdmin.from("todos").select("id", { count: "exact", head: true }).eq("tenant_id", tenant).eq("done", true).gte("done_at", wk.fromAt)),
-    // os_workstreams has no tenant_id column (0264): the portfolio registry is one list for the platform until it does.
-    supabaseAdmin.from("os_workstreams").select("name, owner, status, health, next_action, blocker, last_audited").order("sort"),
+    // os_workstreams has no tenant_id column (0264): the portfolio registry is the founding business's (0480), so it is
+    // read only for the founding business's review — another business's review has no portfolio section until it is
+    // re-keyed per business. scoped-by: isFoundingTenant(tenant)
+    isFoundingTenant(tenant)
+      ? supabaseAdmin.from("os_workstreams").select("name, owner, status, health, next_action, blocker, last_audited").order("sort")
+      : Promise.resolve({ data: [] as any[], error: null }),
     // Activation ledger (0268) — soft: absent table (pre-migration) degrades to no section.
     supabaseAdmin.from("account_activities").select("opportunity_id, on_date, cost_cents, revenue_cents").eq("tenant_id", tenant),
   ]);
