@@ -1,8 +1,8 @@
 // /api/ai-gateway/status, RUN (2026-12-16). The route compiled from its own TypeScript and called with a Request, as Next
 // calls it. Real: the route, lib/aiGateway (gatewayStatus, oidcTokenVia, spendPaused), lib/rateLimit, lib/apiRoute's
 // wrapper and lib/signInUnchecked. Stood in for: lib/apiAuth (who is calling, and whether is_admin() / current_tenant()
-// say yes), the database (rate_limit_hit only), the error intake, @vercel/oidc's getVercelOidcToken (the platform's
-// token, or none) and the gateway itself (a recording fetch). Nothing here touches the network; every token is made up.
+// say yes), the database (rate_limit_hit only), the error intake, Vercel's request context (the platform's token, or none —
+// read by the real lib/vercelOidc) and the gateway itself (a recording fetch). Nothing here touches the network; every token is made up.
 //
 // What it holds the route to: default deny (401 signed out, 403 not an owner or admin, 401 no tenant, 503 a sign-in that
 // couldn't be checked, 429 over the limit) with no gateway call on any refusal; one GET of /v1/credits with the request's
@@ -41,9 +41,6 @@ const shims = {
   "@/lib/apiAuth": apiAuth,
   "@/lib/supabaseAdmin": { supabaseAdmin: db },
   "@/lib/errorIntake": { fileError: async (e) => { filed.push(e); } },
-  // @vercel/oidc as the platform answers it: the token in Vercel's request context, or the package's own error when there
-  // is none. It is never handed the incoming Request — whatever the client put in its headers can't reach it.
-  "@vercel/oidc": { getVercelOidcToken: async (...a) => { oidcCalls.push(a); if (platform instanceof Error) throw platform; return platform; } },
 };
 const load = routeLoader(shims);
 ({ SignInUnchecked } = load("lib/signInUnchecked.ts"));
@@ -61,7 +58,10 @@ const logs = [];
 const realErr = console.error, realLog = console.log, realWarn = console.warn;
 async function call({ session, oidc, forged, paused, gw = json(200, { balance: "12.50", total_used: "3.10" }), url = "https://app.example.test/api/ai-gateway/status" } = {}) {
   asked = []; filed = []; oidcCalls = [];
-  platform = oidc === undefined ? new Error("The 'x-vercel-oidc-token' header is missing from the request.") : oidc;
+  platform = oidc;
+  // Vercel's request context as the platform fills it: the invocation's token, or none. The real lib/vercelOidc reads it;
+  // it is never handed the incoming Request — whatever the client put in its headers can't reach it.
+  globalThis[Symbol.for("@vercel/request-context")] = { get: () => { oidcCalls.push(1); return { headers: platform === undefined ? {} : { "x-vercel-oidc-token": platform } }; } };
   const headers = new Headers();
   if (session) headers.set("authorization", `Bearer ${session}`);
   if (forged !== undefined) headers.set("x-vercel-oidc-token", forged);   // what a client could send: must be ignored
@@ -105,7 +105,7 @@ const privateCache = (r) => /private/.test(r.res.headers.get("cache-control") ||
   const c = r.fetches[0];
   ok("200 for an owner or admin of the tenant", r.status === 200 && r.body?.ok === true, { s: r.status, b: r.body });
   ok("exactly one request: GET https://ai-gateway.vercel.sh/v1/credits", r.fetches.length === 1 && c.url === "https://ai-gateway.vercel.sh/v1/credits" && c.init.method === "GET" && c.init.body === undefined, r.fetches.map((x) => [x.url, x.init.method]));
-  ok("authorised with the platform's token from @vercel/oidc's getVercelOidcToken, asked once with no arguments", new Headers(c.init.headers).get("authorization") === `Bearer ${OIDC}` && oidcCalls.length === 1 && oidcCalls[0].length === 0, oidcCalls);
+  ok("authorised with the platform's token from Vercel's request context, read once", new Headers(c.init.headers).get("authorization") === `Bearer ${OIDC}` && oidcCalls.length === 1, oidcCalls);
   ok("the answer is exactly { ok, authenticated, status, workloadIdentity, spendPaused, hasCredits }", JSON.stringify(Object.keys(r.body).sort()) === JSON.stringify(["authenticated", "hasCredits", "ok", "spendPaused", "status", "workloadIdentity"]), Object.keys(r.body ?? {}));
   ok("authenticated, 200, vercel-oidc, spend on, has credits", r.body.authenticated === true && r.body.status === 200 && r.body.workloadIdentity === "vercel-oidc" && r.body.spendPaused === false && r.body.hasCredits === true, r.body);
   ok("no token in the answer", !leaks(r.text));
@@ -118,10 +118,10 @@ const privateCache = (r) => /private/.test(r.res.headers.get("cache-control") ||
 { const r = await call({ session: ADMIN, forged: FORGED });
   ok("no platform token + a client-sent header → no request at all, workloadIdentity none (the header is not a fallback)", r.status === 200 && r.fetches.length === 0 && r.body.authenticated === false && r.body.workloadIdentity === "none", { f: r.fetches.length, b: r.body }); }
 { const r = await call({ session: ADMIN });
-  ok("getVercelOidcToken throws (no token) → authenticated false, workloadIdentity none, status 0, and no request made", r.status === 200 && r.fetches.length === 0 && r.body.authenticated === false && r.body.workloadIdentity === "none" && r.body.status === 0 && r.body.hasCredits === null && filed.length === 0, r.body);
-  ok("…and the package's error text is neither answered nor logged", !/header is missing/.test(r.text) && !logs.some((l) => /header is missing/.test(l))); }
+  ok("no token in the request context → authenticated false, workloadIdentity none, status 0, and no request made", r.status === 200 && r.fetches.length === 0 && r.body.authenticated === false && r.body.workloadIdentity === "none" && r.body.status === 0 && r.body.hasCredits === null && filed.length === 0, r.body);
+  ok("…and nothing is filed or logged about it", filed.length === 0 && !logs.some((l) => /oidc/i.test(l))); }
 { const r = await call({ session: ADMIN, oidc: "   " });
-  ok("a blank token from the package is no token", r.fetches.length === 0 && r.body.workloadIdentity === "none"); }
+  ok("a blank token in the context is no token", r.fetches.length === 0 && r.body.workloadIdentity === "none"); }
 { const r = await call({ session: MEMBER, oidc: OIDC });
   ok("the token isn't even fetched for a caller who is refused", r.status === 403 && oidcCalls.length === 0); }
 
@@ -153,7 +153,8 @@ const SRC = readFileSync(join(ROOT, "app/api/ai-gateway/status/route.ts"), "utf8
 const CODE = SRC.replace(/\/\/.*$/gm, "");
 ok("the route reads no body, no query, no form", !/\b(req|request)\.(json|text|formData|arrayBuffer|blob)\s*\(|searchParams|nextUrl/.test(CODE));
 ok("the route imports only gatewayStatus, oidcTokenVia and spendPaused from lib/aiGateway", /import \{ gatewayStatus, oidcTokenVia, spendPaused \} from "@\/lib\/aiGateway";/.test(SRC) && !/chatJson|imageEdit|imageGenerate/.test(CODE));
-ok("the route takes the token from @vercel/oidc's getVercelOidcToken", /import \{ getVercelOidcToken \} from "@vercel\/oidc";/.test(SRC) && /oidcTokenVia\(\(\) => getVercelOidcToken\(\)\)/.test(CODE));
+ok("the route takes the token from lib/vercelOidc's platformOidcToken, and @vercel/oidc is gone (its CLI-refresh dependencies brought a critical advisory, CI #1009)", /import \{ platformOidcToken \} from "@\/lib\/vercelOidc";/.test(SRC) && /oidcTokenVia\(\(\) => platformOidcToken\(\) \?\? ""\)/.test(CODE)
+  && !/@vercel\/oidc|@vercel\/cli-exec|"execa"|"cross-spawn"/.test(readFileSync(join(ROOT, "package.json"), "utf8")) && !/node_modules\/@vercel\/oidc"/.test(readFileSync(join(ROOT, "package-lock.json"), "utf8")));
 ok("the route's code never names x-vercel-oidc-token, reads no request header itself and no VERCEL_OIDC_TOKEN", !/x-vercel-oidc-token/i.test(CODE) && !/headers\.get\s*\(|req\.headers|request\.headers/.test(CODE) && !/VERCEL_OIDC_TOKEN/.test(CODE));
 const GW = readFileSync(join(ROOT, "lib/aiGateway.ts"), "utf8").replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
 ok("lib/aiGateway's code never names x-vercel-oidc-token and never reads process.env.VERCEL_OIDC_TOKEN", !/x-vercel-oidc-token/i.test(GW) && !/process\.env\.VERCEL_OIDC_TOKEN/.test(GW));
@@ -178,6 +179,18 @@ const G = load("lib/aiGateway.ts");
 ok("oidcTokenVia: the getter's token trimmed; a throw, a blank or a non-string is null", (await G.oidcTokenVia(async () => " a ")) === "a" && (await G.oidcTokenVia(() => "b")) === "b"
   && (await G.oidcTokenVia(async () => { throw new Error(`no ${OIDC}`); })) === null && (await G.oidcTokenVia(async () => "  ")) === null && (await G.oidcTokenVia(async () => undefined)) === null);
 ok("oidcTokenVia takes no request: its only argument is the getter", G.oidcTokenVia.length === 1);
+
+// ── 8. lib/vercelOidc on its own: the platform's token, never the caller's ─────────────────────────────────────────────
+const V = load("lib/vercelOidc.ts"), VS = readFileSync(join(ROOT, "lib/vercelOidc.ts"), "utf8").replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+const ctx = (h) => { globalThis[Symbol.for("@vercel/request-context")] = h === null ? undefined : { get: () => ({ headers: h }) }; };
+ctx({ "x-vercel-oidc-token": " ctx-tok " });
+ok("platformOidcToken: the request context's token, trimmed, ahead of the environment's", V.platformOidcToken({ VERCEL_OIDC_TOKEN: "env-tok" }) === "ctx-tok");
+ctx({}); ok("…the function's VERCEL_OIDC_TOKEN when the context has none", V.platformOidcToken({ VERCEL_OIDC_TOKEN: "env-tok" }) === "env-tok");
+ctx(null); ok("…null with neither, or a blank one", V.platformOidcToken({}) === null && V.platformOidcToken({ VERCEL_OIDC_TOKEN: "  " }) === null);
+globalThis[Symbol.for("@vercel/request-context")] = { get: () => { throw new Error("boom"); } };
+ok("…and a context that throws is no token, not an error", V.platformOidcToken({}) === null);
+globalThis[Symbol.for("@vercel/request-context")] = undefined;
+ok("lib/vercelOidc takes no Request and reads no request header: only the platform's context and its own environment", !/\bRequest\b|headers\.get\s*\(|req\.|request\./.test(VS) && V.platformOidcToken.length <= 1);
 
 ok("nothing logged carried a token", !logs.some(leaks));
 console.log(`AI GATEWAY STATUS ROUTE (app/api/ai-gateway/status, stand-in gateway): ${pass} passed, ${fail} failed`);
