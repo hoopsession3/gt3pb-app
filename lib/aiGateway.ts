@@ -25,14 +25,15 @@
 //   6. Zero data retention: providerOptions.gateway.zeroDataRetention is sent true unless a caller turns it off; the
 //      gateway then routes only to providers with a ZDR agreement (or refuses with no_zdr_providers_available).
 //
-// Credentials: Vercel OIDC (workload identity), no personal key. The token comes from lib/vercelOidc's platformOidcToken(),
-// which reads the platform's request context (or the function's VERCEL_OIDC_TOKEN) — what @vercel/oidc does at run time,
-// without its CLI-refresh dependencies. The route passes that getter in (oidcTokenVia);
-// this file imports no package, keeps no token, never reads a request header for one and never reads VERCEL_OIDC_TOKEN
-// from the process. AI_GATEWAY_API_KEY, if set, overrides for chatJson only; the status read never uses it (it reports
+// Credentials: Vercel OIDC (workload identity), no personal key. For paid calls the token comes ONLY from
+// lib/vercelOidc's platformOidcToken(), which reads the platform's request context (or the function's VERCEL_OIDC_TOKEN)
+// and returns a token only when its claims bind to this team, project, environment and deployment. Whatever source is
+// used (a test's getter included), credential() re-checks the binding: there is no unchecked fallback. This file imports
+// no package, keeps no token and never reads a request header for one. AI_GATEWAY_API_KEY, if set, overrides for chatJson only; the status read never uses it (it reports
 // on workload identity). This file never logs, returns or throws a token.
 
 import { errorMessage } from "./errorMessage";
+import { bindingProblem, platformOidcToken } from "./vercelOidc";
 
 export const GATEWAY_BASE = "https://ai-gateway.vercel.sh/v1";
 
@@ -89,7 +90,7 @@ export type Deps = {
   reserver: SpendReserver;
   fetch?: typeof fetch;
   env?: Record<string, string | undefined>;
-  /** The OIDC token (oidcTokenVia), or a source of one. Without it, only an env handed in as `env` is read. */
+  /** A source of the OIDC token (tests). Without it, platformOidcToken() is read. Either way the token must bind. */
   token?: string | null | (() => Promise<string | undefined> | string | undefined);
   timeoutMs?: number;
 };
@@ -100,18 +101,25 @@ export const spendPaused = (env: Record<string, string | undefined>) => env.AI_S
 async function credential(d: Deps, env: Record<string, string | undefined>): Promise<string> {
   const key = env.AI_GATEWAY_API_KEY?.trim();
   if (key) return key;
-  const t = typeof d.token === "function" ? await d.token() : d.token != null ? d.token : env.VERCEL_OIDC_TOKEN;
-  if (!t || !t.trim()) throw new NoCredentialError();
-  return t.trim();
+  const bindEnv = { VERCEL_OIDC_TOKEN: env.VERCEL_OIDC_TOKEN, VERCEL_ENV: env.VERCEL_ENV, VERCEL_DEPLOYMENT_ID: env.VERCEL_DEPLOYMENT_ID };
+  let t: string | null | undefined;
+  try { t = typeof d.token === "function" ? await d.token() : d.token != null ? d.token : platformOidcToken(d.env ? bindEnv : undefined); } catch { t = null; }
+  const tok = typeof t === "string" ? t.trim() : "";
+  // Re-checked whatever the source: a token that does not bind to this workload is no credential.
+  if (!tok || bindingProblem(tok, bindEnv) !== null) throw new NoCredentialError();
+  return tok;
 }
 
 type Prepared = { env: Record<string, string | undefined>; info: ModelInfo; tags: Tags };
 /** Steps 1–3: everything that must be true before a reservation is asked for. Throws; never touches the network. */
 function prepare(d: Deps | undefined, model: string, operation: string, tags: Partial<Tags>, kind: ModelInfo["kind"]): Prepared {
   if (typeof window !== "undefined") throw new GatewayError("client_side", "The AI gateway is server side only.");
-  // Only the two switches this file reads, by name (scripts/env.audit.mjs holds them declared in lib/envSchema). The OIDC
-  // token is not read from the process here: it is handed in as d.token (oidcTokenVia).
-  const env = d?.env ?? { AI_SPEND_PAUSED: process.env.AI_SPEND_PAUSED, AI_GATEWAY_API_KEY: process.env.AI_GATEWAY_API_KEY };
+  // The switches and platform facts this file reads, by name (scripts/env.audit.mjs holds them declared in lib/envSchema).
+  // The OIDC token itself is read only through lib/vercelOidc (never from the process here), and must bind (credential()).
+  const env = d?.env ?? {
+    AI_SPEND_PAUSED: process.env.AI_SPEND_PAUSED, AI_GATEWAY_API_KEY: process.env.AI_GATEWAY_API_KEY,
+    VERCEL_ENV: process.env.VERCEL_ENV, VERCEL_DEPLOYMENT_ID: process.env.VERCEL_DEPLOYMENT_ID,
+  };
   if (spendPaused(env)) throw new PausedError();
   const info = Object.prototype.hasOwnProperty.call(MODELS, model) ? MODELS[model] : undefined;
   if (!info || info.kind !== kind) throw new UnknownModelError(model);
