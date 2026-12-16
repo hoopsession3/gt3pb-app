@@ -28,6 +28,19 @@ export function redundancy(caption, screenText, n = 3) {
   return [...hits];
 }
 
+/** Customer details on a screen must be made up: every email at example.com (or .test), every phone number 555-01xx. */
+export function fictional(text) {
+  const errs = [];
+  for (const m of String(text).matchAll(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)) {
+    if (!/@(?:[a-z0-9-]+\.)*example\.com$|\.test$/i.test(m[0])) errs.push(`a real-looking email on screen: ${m[0]}`);
+  }
+  for (const m of String(text).matchAll(/(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g)) {
+    const digits = m[0].replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+    if (!/^\d{3}55501\d{2}$/.test(digits)) errs.push(`a real-looking phone number on screen: ${m[0]}`);
+  }
+  return errs;
+}
+
 /** Share of the region's horizontal bands that are flat (no detail): 0 is busy, 1 is blank. */
 export async function emptyRatio(png, { top, bottom, band = 24, flat = 6 } = {}) {
   const img = sharp(png);
@@ -122,7 +135,8 @@ export async function fitInPage({ scrollTo = null, offset = 24, maxShift = 320, 
       if (r.width < 1 || r.height < 1 || r.top >= bottom || r.bottom <= (pinned ? insetTop : top > insetTop + 1 ? Math.max(insetTop, top - GLASS) : top)) continue;   // hidden under a bar
       const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(" ").trim();
       if (own) text.push(own);
-      if (el.placeholder) text.push(el.placeholder);
+      if (el.placeholder && !el.value) text.push(el.placeholder);   // shown only while the field is empty
+      if ((el.tagName === "INPUT" || el.tagName === "TEXTAREA") && el.value) text.push(el.value);
       if (!scope.contains(el) || pinnedOutside(el) || el.closest(".nav")) continue;
       const sc = scrollerOf(el);
       const box = sc ? sc.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
@@ -176,7 +190,8 @@ export function measureFrame() {
   return {
     h1: { ...box(h1), size: parseFloat(getComputedStyle(h1).fontSize), lines: lines(h1), overflow: h1.scrollWidth > h1.clientWidth + 1 },
     sub: { ...box(p), size: parseFloat(getComputedStyle(p).fontSize), lines: lines(p), overflow: p.scrollWidth > p.clientWidth + 1 },
-    device: box(dev), mark: box(mark),
+    device: box(dev), mark: box(mark), screen: box(document.querySelector(".screen")),
+    subInk: (() => { const cs = getComputedStyle(p); const m = cs.color.match(/[\d.]+/g).map(Number); return { r: m[0], g: m[1], b: m[2], alpha: (m[3] ?? 1) * parseFloat(cs.opacity), weight: Number(cs.fontWeight) }; })(),
     width: window.innerWidth, height: window.innerHeight,
   };
 }
@@ -186,6 +201,15 @@ export function checkFrame(m, q) {
   const scale = q.thumbWidth / m.width, errs = [];
   if (m.h1.size * scale < q.minThumbHeadlinePx) errs.push(`headline ${m.h1.size}px is ${(m.h1.size * scale).toFixed(1)}px at a ${q.thumbWidth}px thumbnail (min ${q.minThumbHeadlinePx})`);
   if (m.sub.size * scale < q.minThumbSublinePx) errs.push(`supporting line ${m.sub.size}px is ${(m.sub.size * scale).toFixed(1)}px at a ${q.thumbWidth}px thumbnail (min ${q.minThumbSublinePx})`);
+  // Contrast of the supporting line on the black ground, as drawn (its colour × its opacity), WCAG's ratio.
+  const lin = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const a = m.subInk.alpha, L = 0.2126 * lin(m.subInk.r * a) + 0.7152 * lin(m.subInk.g * a) + 0.0722 * lin(m.subInk.b * a);
+  const contrast = (L + 0.05) / 0.05;
+  if (contrast < q.minSublineContrast) errs.push(`supporting line contrast ${contrast.toFixed(1)}:1 on black (min ${q.minSublineContrast}:1)`);
+  if (m.subInk.weight < q.minSublineWeight) errs.push(`supporting line weight ${m.subInk.weight} (min ${q.minSublineWeight})`);
+  const ratio = m.screen.w / m.screen.h;
+  if (Math.abs(ratio - q.phoneAspect) > 0.002) errs.push(`the phone's screen is ${m.screen.w} × ${m.screen.h}, not the iPhone's proportions`);
+  for (const k of ["h1", "sub"]) { const l = m[k].x, rr = m.width - (m[k].x + m[k].w); if (Math.abs(l - rr) > 2) errs.push(`${k} is off-centre (${l} / ${rr})`); }
   if (m.h1.lines > 2) errs.push(`headline runs to ${m.h1.lines} lines`);
   if (m.sub.lines > 2) errs.push(`supporting line runs to ${m.sub.lines} lines`);
   if (m.h1.overflow || m.sub.overflow) errs.push("caption overflows its box");
@@ -196,13 +220,20 @@ export function checkFrame(m, q) {
   return errs;
 }
 
+// A one-line caption leaves one line's room; anything more is a caption out of step with the rest.
+const config_gapSpread = (frames) => Math.max(...frames.map((f) => f.h1.h / Math.max(1, f.h1.lines))) + 4;
+
 /** The set: the device, the mark and the headline's top at the same place on every canvas; no headline twice. */
 export function checkSet(frames, captions) {
   const errs = [];
-  const same = (k) => new Set(frames.map((f) => JSON.stringify(f[k]))).size === 1;
+  const same = (k) => frames.length < 2 || new Set(frames.map((f) => JSON.stringify(f[k]))).size === 1;
   if (!same("device")) errs.push(`the device moves between screens: ${frames.map((f) => JSON.stringify(f.device)).join(" ")}`);
   if (!same("mark")) errs.push("the brand mark moves between screens");
-  if (new Set(frames.map((f) => f.h1.y)).size !== 1) errs.push("the headline starts at different heights");
+  if (!same("screen")) errs.push("the phone's screen differs in size or place between screens");
+  if (frames.length > 1 && new Set(frames.map((f) => `${f.h1.x}/${f.h1.w}/${f.sub.x}/${f.sub.w}/${f.h1.size}/${f.sub.size}`)).size !== 1) errs.push("caption margins or sizes differ between screens");
+  const gaps = frames.map((f) => f.device.y - (f.sub.y + f.sub.h));
+  if (frames.length > 1 && Math.max(...gaps) - Math.min(...gaps) > config_gapSpread(frames)) errs.push(`the space between caption and device varies too much (${gaps.join(", ")}px)`);
+  if (frames.length > 1 && new Set(frames.map((f) => f.h1.y)).size !== 1) errs.push("the headline starts at different heights");
   const hs = captions.map((c) => norm(c.headline));
   if (new Set(hs).size !== hs.length) errs.push("the same headline twice");
   for (let i = 0; i < captions.length; i++) for (let j = 0; j < captions.length; j++) {
