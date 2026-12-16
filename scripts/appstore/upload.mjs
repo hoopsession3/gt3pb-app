@@ -66,6 +66,8 @@ export function checkManifest(dir) {
   if (new Set(m.screens.map((s) => s.file)).size !== m.screens.length) throw new Error("the same file twice");
   if (m.source !== "native") throw new Error(`source is ${m.source ?? "unstated"} — only the native app's own screens go to the App Store (capture.mjs --source native)`);
   if (m.qa?.passed !== true) throw new Error(`visual QA did not pass (${(m.qa?.problems ?? ["no QA recorded"]).join("; ")}) — capture.mjs must pass it`);
+  const build = JSON.parse(readFileSync(new URL("./screens.json", import.meta.url), "utf8")).build;
+  if (build?.commit && m.bundle?.commit !== build.commit) throw new Error(`the set is of ${m.bundle?.commit ?? "no commit"}, not build ${build.number} (${build.commit})`);
   if (m.bundle?.matchesBuild !== true || !/^[0-9a-f]{40}$/.test(m.bundle?.commit ?? "")) throw new Error("the manifest does not say the bundle is the build's commit");
   for (const s of m.screens) {
     if (!sizes.some(([w, h]) => w === s.width && h === s.height)) throw new Error(`${s.file}: ${s.width} × ${s.height} is not a ${m.displayType} size`);
