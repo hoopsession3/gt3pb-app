@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { adminFromRequest, tenantFromRequest, userFromRequest } from "@/lib/apiAuth";
+import { ownerFromRequest, tenantFromRequest, userFromRequest } from "@/lib/apiAuth";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { limitsFit } from "@/lib/rateLimit";
 import { route } from "@/lib/apiRoute";
 import { platformOidcToken } from "@/lib/vercelOidc";
 import { gatewayStatus, oidcTokenVia, spendPaused } from "@/lib/aiGateway";
 
-// THE AI GATEWAY, ASKED WHETHER IT KNOWS US (2026-12-16). Owners and admins only. One NON-BILLABLE read: GET
+// THE AI GATEWAY, ASKED WHETHER IT KNOWS US (2026-12-16). Owners only (is_owner(), checked by the database as the caller). One NON-BILLABLE read: GET
 // https://ai-gateway.vercel.sh/v1/credits with the deployment's Vercel OIDC token (lib/aiGateway.gatewayStatus). The answer is
 // { authenticated, status, workloadIdentity, spendPaused, hasCredits } — never the token, never a balance.
 //
@@ -19,11 +19,13 @@ import { gatewayStatus, oidcTokenVia, spendPaused } from "@/lib/aiGateway";
 // "false".
 //
 // THE TOKEN IS THE PLATFORM'S, NOT THE CALLER'S. It comes from lib/vercelOidc's platformOidcToken(), which reads Vercel's
-// request context (or the function's VERCEL_OIDC_TOKEN). This route never reads an x-vercel-oidc-token header from the
+// request context (or the function's VERCEL_OIDC_TOKEN) and uses a token only when its claims bind to this team, project,
+// environment and deployment. This route never reads an x-vercel-oidc-token header from the
 // incoming Request itself (scripts/routes.aigateway.test.mjs); what reaches the context is the platform's to fill, and the
 // gateway verifies any token's signature (lib/vercelOidc says the rest).
 //
-// Who may ask — app/api/playbook's gate (an owner-or-admin read: adminFromRequest, then tenantFromRequest), with a
+// Who may ask — owners only: ownerFromRequest (is_owner(), asked of the database with the caller's own session — not a
+// client flag; an admin who is not an owner is refused), then tenantFromRequest, with a
 // signed-in check before it so "sign in" (401) and "not yours" (403) are told apart, and app/api/cron/digest's limits
 // (lib/rateLimit, the caller's own before everyone's). Default deny: every answer but the last refuses.
 export const runtime = "nodejs";
@@ -33,7 +35,7 @@ const PRIVATE = { "Cache-Control": "private, no-store, max-age=0" };
 async function get(req: Request) {
   const me = await userFromRequest(req);
   if (!me) return NextResponse.json({ ok: false, error: "Sign in first." }, { status: 401, headers: PRIVATE });
-  if (!(await adminFromRequest(req))) return NextResponse.json({ ok: false, error: "Only an owner or an admin can check the AI gateway." }, { status: 403, headers: PRIVATE });
+  if (!(await ownerFromRequest(req))) return NextResponse.json({ ok: false, error: "Only an owner can check the AI gateway." }, { status: 403, headers: PRIVATE });
   if (!(await tenantFromRequest(req))) return NextResponse.json({ ok: false, error: "no tenant on this session" }, { status: 401, headers: PRIVATE });
   if (!supabaseAdmin) return NextResponse.json({ ok: false, error: "not configured" }, { status: 503, headers: PRIVATE });
   if (!(await limitsFit(supabaseAdmin, [
