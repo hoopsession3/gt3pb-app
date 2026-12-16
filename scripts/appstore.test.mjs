@@ -7,7 +7,7 @@ import { mkdirSync } from "node:fs";
 import sharp from "sharp";
 import { ascToken, cutParts, checkManifest, validateShot, DISPLAY_SIZES, MAX_SHOTS, EDITABLE_STATES } from "./appstore/upload.mjs";
 import { assertPublic, frameHtml, config, sha256, checkBundle, readOnly, parseArgs, flatten, statusBarSvg, deviceBox, BRAND } from "./appstore/capture.mjs";
-import { redundancy, emptyRatio, checkFrame, checkSet, contactSheets } from "./appstore/qa.mjs";
+import { redundancy, emptyRatio, checkFrame, checkSet, contactSheets, fictional } from "./appstore/qa.mjs";
 
 let pass = 0, fail = 0;
 const ok = (n, c) => { if (c) pass++; else { fail++; console.log("  ✗ " + n); } };
@@ -45,7 +45,7 @@ ok("4 screens: the menu → what's in it → stock up → your event", config.sc
 ok("the events screen's caption is the owner's, word for word", config.screens[3].headline === "Bring GT3 to your event." && config.screens[3].subline === "Premium performance fuel. Wherever you gather.");
 ok("no health claims in a caption", config.screens.every((x) => !/\b(health|healthy|heal|cure|immun|detox|weight|boost|clean)\w*/i.test(`${x.headline} ${x.subline}`)));
 ok("no web purchase in a caption", config.screens.every((x) => !/\b(web|website|online|gt3pb\.com)\b/i.test(`${x.headline} ${x.subline}`)));
-ok("no caption repeats another's", checkSet([{ device: 1, mark: 1, h1: { y: 1 } }], config.screens).length === 0);
+ok("no caption repeats another's", checkSet([], config.screens).length === 0);
 
 // frame escapes captions
 const phone = { width: 440, height: 956, top: 62, bottom: 34 };
@@ -84,6 +84,7 @@ ok("manifest matches", !throws(() => checkManifest(d)));
 man({ source: "web" }); ok("a web capture is refused for upload", throws(() => checkManifest(d)));
 man({ qa: { passed: false, problems: ["x"] } }); ok("a set that failed visual QA is refused", throws(() => checkManifest(d)));
 man({ qa: undefined }); ok("a set with no visual QA is refused", throws(() => checkManifest(d)));
+man({ bundle: { commit: "1".repeat(40), matchesBuild: true } }); ok("a set of another build than screens.json's is refused", throws(() => checkManifest(d)));
 man({ source: undefined }); ok("an unstated source is refused", throws(() => checkManifest(d)));
 man({ bundle: { commit: COMMIT, matchesBuild: false } }); ok("a bundle not of the build's commit is refused", throws(() => checkManifest(d)));
 man({ displayType: "APP_IPHONE_69" }); ok("an unknown display type is refused", throws(() => checkManifest(d)));
@@ -126,6 +127,16 @@ ok("no screen is a web-only page", config.screens.every((x) => !LEAVE.includes(`
 const wf = readFileSync(new URL("../.github/workflows/appstore-screens.yml", import.meta.url), "utf8");
 ok("the workflow builds the app from the named commit and captures it natively", /--source native/.test(wf) && /GT3_BUILD_COMMIT/.test(wf) && /build:app -- --web-config https:\/\/app\.gt3pb\.com/.test(wf) && /gt3-smoke-build\.json/.test(wf));
 
+// customer details are made up
+ok("fictional: example.com and .test emails pass", fictional("jordan@example.com · a@b.test · x@mail.example.com").length === 0);
+ok("fictional: a real-looking email fails", fictional("jordan@gmail.com").length === 1);
+ok("fictional: 555-01xx phones pass", fictional("(704) 555-0147 · 555-555-0199 · +1 212 555 0100").length === 0);
+ok("fictional: a real-looking phone fails", fictional("(704) 555-1234 · 704-867-5309").length === 2);
+ok("fictional: the events example is made up", config.screens[3].fill.every((f) => !/@/.test(f.value) || /@example\.com$/.test(f.value)) && !config.screens[3].fill.some((f) => /\d{3}.?\d{4}/.test(f.value) && !/555.?01\d\d/.test(f.value)));
+ok("the set is of build 205 at 285b710f", config.build.number === 205 && config.build.commit === "285b710fecbc6c89c18933290202a2d78f3795f4");
+ok("each screen is reached from the launch screen", config.screens.every((x) => x.route === "/menu" ? !x.reach?.length : x.reach?.length > 0));
+ok("live data is noted for every screen", config.screens.every((x) => typeof x.liveData === "string" && x.liveData.length > 10));
+
 // visual QA
 ok("redundancy: a shared run of three words", redundancy("Bring GT3 to your event.", "BRING GT3PB TO YOUR EVENT · Book the bar.").includes("to your event"));
 ok("redundancy: the whole headline", redundancy("Book the bar.", "Book the bar · Offsites").length > 0);
@@ -137,10 +148,16 @@ ok("empty: a blank screen is all empty", (await emptyRatio(flatPng)) === 1);
 ok("empty: a busy screen is not", (await emptyRatio(busyPng)) === 0);
 ok("empty: only the region asked", (await emptyRatio(flatPng, { top: 0, bottom: 300 })) === 1);
 const q = config.qa;
-const m0 = { width: 1320, height: 2868, h1: { x: 90, y: 326, w: 1140, h: 233, size: 112, lines: 2, overflow: false }, sub: { x: 90, y: 640, w: 1140, h: 133, size: 52, lines: 2, overflow: false }, device: { x: 199, y: 840, w: 922, h: 1968 }, mark: { x: 510, y: 96, w: 300, h: 174 } };
+const m0 = { width: 1320, height: 2868, h1: { x: 90, y: 326, w: 1140, h: 233, size: 112, lines: 2, overflow: false }, sub: { x: 90, y: 640, w: 1140, h: 144, size: 58, lines: 2, overflow: false }, device: { x: 199, y: 840, w: 922, h: 1968 }, mark: { x: 510, y: 96, w: 300, h: 174 }, screen: { x: 215, y: 856, w: 890, h: 1934 },
+  subInk: { r: 245, g: 241, b: 232, alpha: 0.94, weight: 600 } };
 ok("frame: the layout passes", checkFrame(m0, q).length === 0);
 ok("frame: a headline too small at thumbnail size fails", checkFrame({ ...m0, h1: { ...m0.h1, size: 80 } }, q).some((e) => /thumbnail/.test(e)));
-ok("frame: a supporting line too small fails", checkFrame({ ...m0, sub: { ...m0.sub, size: 40 } }, q).some((e) => /thumbnail/.test(e)));
+ok("frame: a supporting line too small fails", checkFrame({ ...m0, sub: { ...m0.sub, size: 52 } }, q).some((e) => /thumbnail/.test(e)));
+ok("frame: supporting text at 230px is at least 10px", q.minThumbSublinePx >= 10 && config.layout.sublineSize * 230 / 1320 >= q.minThumbSublinePx);
+ok("frame: a faint supporting line fails (contrast)", checkFrame({ ...m0, subInk: { ...m0.subInk, alpha: 0.6 } }, q).some((e) => /contrast/.test(e)));
+ok("frame: a light supporting line fails (weight)", checkFrame({ ...m0, subInk: { ...m0.subInk, weight: 400 } }, q).some((e) => /weight/.test(e)));
+ok("frame: a screen out of the iPhone's proportions fails", checkFrame({ ...m0, screen: { ...m0.screen, w: 950 } }, q).some((e) => /proportions/.test(e)));
+ok("frame: an off-centre caption fails", checkFrame({ ...m0, sub: { ...m0.sub, x: 60 } }, q).some((e) => /off-centre/.test(e)));
 ok("frame: three lines fail", checkFrame({ ...m0, h1: { ...m0.h1, lines: 3 } }, q).length > 0);
 ok("frame: a caption running into the device fails", checkFrame({ ...m0, sub: { ...m0.sub, y: 760 } }, q).some((e) => /above the device/.test(e)));
 ok("frame: an off-centre device fails", checkFrame({ ...m0, device: { ...m0.device, x: 150 } }, q).some((e) => /off-centre/.test(e)));
@@ -148,6 +165,8 @@ ok("frame: overflow fails", checkFrame({ ...m0, sub: { ...m0.sub, overflow: true
 ok("set: the same layout passes", checkSet([m0, m0], [{ headline: "A b c.", subline: "d" }, { headline: "E f g.", subline: "h" }]).length === 0);
 ok("set: a device that moves fails", checkSet([m0, { ...m0, device: { ...m0.device, y: 900 } }], [{ headline: "A b c.", subline: "d" }, { headline: "E f g.", subline: "h" }]).length > 0);
 ok("set: a headline at another height fails", checkSet([m0, { ...m0, h1: { ...m0.h1, y: 300 } }], [{ headline: "A b c.", subline: "d" }, { headline: "E f g.", subline: "h" }]).length > 0);
+ok("set: a screen of another size fails", checkSet([m0, { ...m0, screen: { ...m0.screen, w: 880 } }], [{ headline: "A b c.", subline: "d" }, { headline: "E f g.", subline: "h" }]).some((e) => /screen differs/.test(e)));
+ok("set: caption margins that differ fail", checkSet([m0, { ...m0, sub: { ...m0.sub, x: 80, w: 1160 } }], [{ headline: "A b c.", subline: "d" }, { headline: "E f g.", subline: "h" }]).some((e) => /margins/.test(e)));
 ok("set: the same headline twice fails", checkSet([m0, m0], [{ headline: "Same one here.", subline: "d" }, { headline: "Same one here.", subline: "h" }]).length > 0);
 const sheets = await contactSheets([rgb, rgb], { thumbWidth: 230 });
 const tm = await sharp(sheets.thumb).metadata(), fm = await sharp(sheets.full).metadata();
