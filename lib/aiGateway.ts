@@ -25,9 +25,9 @@
 //   6. Zero data retention: providerOptions.gateway.zeroDataRetention is sent true unless a caller turns it off; the
 //      gateway then routes only to providers with a ZDR agreement (or refuses with no_zdr_providers_available).
 //
-// Credentials: Vercel OIDC (workload identity), no personal key. The token comes from Vercel's own @vercel/oidc
-// getVercelOidcToken(), which reads the platform's request context (and, off Vercel, the package's own local fallback:
-// VERCEL_OIDC_TOKEN from `vercel env pull`, refreshed by the package). The route passes that getter in (oidcTokenVia);
+// Credentials: Vercel OIDC (workload identity), no personal key. The token comes from lib/vercelOidc's platformOidcToken(),
+// which reads the platform's request context (or the function's VERCEL_OIDC_TOKEN) — what @vercel/oidc does at run time,
+// without its CLI-refresh dependencies. The route passes that getter in (oidcTokenVia);
 // this file imports no package, keeps no token, never reads a request header for one and never reads VERCEL_OIDC_TOKEN
 // from the process. AI_GATEWAY_API_KEY, if set, overrides for chatJson only; the status read never uses it (it reports
 // on workload identity). This file never logs, returns or throws a token.
@@ -128,7 +128,7 @@ async function reserveOrRefuse(d: Deps | undefined, r: Reservation): Promise<str
 }
 
 // ── the request's workload identity ──────────────────────────────────────────────────────────────────────────────
-/** The workload's OIDC token, from the getter the route hands in — @vercel/oidc's getVercelOidcToken, which reads
+/** The workload's OIDC token, from the getter the route hands in — lib/vercelOidc's platformOidcToken, which reads
  *  Vercel's request context, not anything the client sent. Null when it has none or fails; its error (which could name
  *  the token's state) is dropped, never passed on. */
 export async function oidcTokenVia(get: () => Promise<string> | string): Promise<string | null> {
