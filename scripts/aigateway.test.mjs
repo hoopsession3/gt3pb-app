@@ -7,7 +7,13 @@ let pass = 0, fail = 0;
 const ok = (n, c, got) => { if (c) pass++; else { fail++; console.log(`  ✗ ${n}` + (got !== undefined ? ` → ${JSON.stringify(got)?.slice(0, 400)}` : "")); } };
 const rejects = async (p) => { try { await p; return null; } catch (e) { return e; } };
 
-const LIVE = { AI_SPEND_PAUSED: "false", VERCEL_OIDC_TOKEN: "oidc-test-token" };   // a made-up token: the stand-in fetch never sends it anywhere
+// Made-up, unsigned tokens shaped as Vercel issues them; the stand-in fetch never sends them anywhere. A token is a
+// credential only when its claims bind to gt3pb-app on the GT3 team in this environment (lib/vercelOidc).
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+const NOW = Math.floor(Date.now() / 1000);
+const jwt = (over = {}) => [b64({ typ: "JWT", alg: "RS256", kid: "made-up" }), b64({ iss: "https://oidc.vercel.com/gt-3-pb", aud: "https://vercel.com/gt-3-pb", sub: "owner:gt-3-pb:project:gt3pb-app:environment:production", iat: NOW - 60, nbf: NOW - 60, exp: NOW + 7000, owner: "gt-3-pb", owner_id: "team_5q7q7djybH1FRHPVUGmEPdhS", project: "gt3pb-app", project_id: "prj_rB31OX5imDPpkfhUqButrvAQZHTy", environment: "production", ...over }), "c2ln"].join(".");
+const TOK = jwt();
+const LIVE = { AI_SPEND_PAUSED: "false", VERCEL_ENV: "production", VERCEL_OIDC_TOKEN: TOK };
 const TAGS = { entity: "gt3", opportunity: "opp_test_1", capability: "design_studio" };
 const SCHEMA = { type: "object", additionalProperties: false, required: ["ops"], properties: { ops: { type: "array", maxItems: 3, items: { type: "string" } } } };
 const REQ = { model: "anthropic/claude-sonnet-5", operation: "design_edit", tags: TAGS, system: "sys", user: "make it warmer", schema: SCHEMA, toolName: "design_ops", maxOutputTokens: 1000 };
@@ -53,14 +59,40 @@ for (const v of [" FALSE ", "False", "FALSE", " false", "false ", "false\n"]) {
   const L2 = ledger({ id: "" });
   ok("an empty reservation id → no fetch", (await rejects(G.chatJson(REQ, { reserver: L2, fetch: f, env: LIVE }))) instanceof G.NoReservationError && !f.calls.length);
   const L3 = ledger();
-  ok("no credential → NoCredentialError before any reservation", (await rejects(G.chatJson(REQ, { reserver: L3, fetch: f, env: { AI_SPEND_PAUSED: "false" } }))) instanceof G.NoCredentialError && !L3.log.length && !f.calls.length); }
+  ok("no credential → NoCredentialError before any reservation", (await rejects(G.chatJson(REQ, { reserver: L3, fetch: f, env: { AI_SPEND_PAUSED: "false" } }))) instanceof G.NoCredentialError && !L3.log.length && !f.calls.length);
+  // No unchecked fallback: every OIDC token must bind, whatever its source.
+  for (const [name, d] of [
+    ["an env token that isn't a JWT", { env: { ...LIVE, VERCEL_OIDC_TOKEN: "oidc-test-token" } }],
+    ["an env token for another project", { env: { ...LIVE, VERCEL_OIDC_TOKEN: jwt({ project_id: "prj_other" }) } }],
+    ["an env token for another team", { env: { ...LIVE, VERCEL_OIDC_TOKEN: jwt({ owner_id: "team_other" }) } }],
+    ["a preview token in production", { env: { ...LIVE, VERCEL_OIDC_TOKEN: jwt({ environment: "preview", sub: "owner:gt-3-pb:project:gt3pb-app:environment:preview" }) } }],
+    ["an expired token", { env: { ...LIVE, VERCEL_OIDC_TOKEN: jwt({ exp: NOW - 5 }) } }],
+    ["a bound token with VERCEL_ENV unset", { env: { AI_SPEND_PAUSED: "false", VERCEL_OIDC_TOKEN: TOK } }],
+    ["a provider's token that doesn't bind", { env: LIVE, token: async () => "from-provider" }],
+    ["a provider that throws", { env: LIVE, token: async () => { throw new Error("boom"); } }],
+  ]) {
+    const Lx = ledger(), fx = spyFetch(good());
+    const e = await rejects(G.chatJson(REQ, { reserver: Lx, fetch: fx, ...d }));
+    ok(`${name} → NoCredentialError, nothing reserved or sent`, e instanceof G.NoCredentialError && !Lx.log.length && !fx.calls.length, e?.name);
+  }
+  { const Lx = ledger(), fx = spyFetch(good()); delete globalThis[Symbol.for("@vercel/request-context")];
+    const e = await rejects(G.chatJson(REQ, { reserver: Lx, fetch: fx, env: { AI_SPEND_PAUSED: "false", VERCEL_ENV: "production" } }));
+    ok("with no env token and no request context → NoCredentialError (platformOidcToken is the only source)", e instanceof G.NoCredentialError && !fx.calls.length); }
+  { const Lx = ledger(), fx = spyFetch(good()); globalThis[Symbol.for("@vercel/request-context")] = { get: () => ({ headers: { "x-vercel-oidc-token": TOK } }) };
+    await G.chatJson(REQ, { reserver: Lx, fetch: fx, env: { AI_SPEND_PAUSED: "false", VERCEL_ENV: "production" } });
+    delete globalThis[Symbol.for("@vercel/request-context")];
+    ok("the platform's bound token (request context) is used by default", fx.calls[0]?.init.headers.authorization === `Bearer ${TOK}`); }
+  { const Lx = ledger(), fx = spyFetch(good()); globalThis[Symbol.for("@vercel/request-context")] = { get: () => ({ headers: { "x-vercel-oidc-token": "client-forged" } }) };
+    const e = await rejects(G.chatJson(REQ, { reserver: Lx, fetch: fx, env: LIVE }));
+    delete globalThis[Symbol.for("@vercel/request-context")];
+    ok("a garbled context token is refused, with no fallback to the env token", e instanceof G.NoCredentialError && !fx.calls.length && !Lx.log.length); } }
 
 // ── 4. a good answer: one request, reserved first, settled after; tags out and back ─────────────────────────────────
 { const f = spyFetch(good()), L = ledger();
   const r = await G.chatJson(REQ, { reserver: L, fetch: f, env: LIVE });
   const c = f.calls[0];
   ok("one request, to the gateway's chat completions", f.calls.length === 1 && c.url === "https://ai-gateway.vercel.sh/v1/chat/completions" && c.init.method === "POST");
-  ok("authorised with the OIDC token (a bearer), never a personal key", c.init.headers.authorization === "Bearer oidc-test-token");
+  ok("authorised with the OIDC token (a bearer), never a personal key", c.init.headers.authorization === `Bearer ${TOK}`);
   ok("reserved before dispatch, settled after; never released", L.log[0][0] === "reserve" && L.log[1][0] === "settle" && L.log[1][1] === "res_1" && L.log.length === 2, L.log.map((x) => x[0]));
   ok("the reservation carries the worst case, the model, the operation and the tags", L.log[0][1].worstCaseCents === r.worstCaseCents && L.log[0][1].model === REQ.model && L.log[0][1].tags.capability === "design_studio");
   const expectWorst = ((Buffer.byteLength(c.init.body) + G.FRAME_TOKENS) * 375 + 1000 * 1500) / 1e6;
@@ -93,8 +125,9 @@ for (const v of [" FALSE ", "False", "FALSE", " false", "false ", "false\n"]) {
   await G.chatJson(REQ, { reserver: L, fetch: f, env: { ...LIVE, AI_GATEWAY_API_KEY: "override-key" } });
   ok("AI_GATEWAY_API_KEY overrides the OIDC token when set", f.calls[0].init.headers.authorization === "Bearer override-key");
   const f2 = spyFetch(good()), L2 = ledger();
-  await G.chatJson(REQ, { reserver: L2, fetch: f2, env: { AI_SPEND_PAUSED: "false" }, token: async () => "from-provider" });
-  ok("a token provider (lib/vercelOidc's platformOidcToken) is used when given", f2.calls[0].init.headers.authorization === "Bearer from-provider"); }
+  const PTOK = jwt({ iat: NOW - 120 });
+  await G.chatJson(REQ, { reserver: L2, fetch: f2, env: { AI_SPEND_PAUSED: "false", VERCEL_ENV: "production" }, token: async () => PTOK });
+  ok("a token provider is used when given, and its token bound", f2.calls[0].init.headers.authorization === `Bearer ${PTOK}`); }
 
 // ── 6. images: the same guard path, not wired ──────────────────────────────────────────────────────────────────────
 { const f = spyFetch(good()), L = ledger();
