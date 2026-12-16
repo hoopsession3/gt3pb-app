@@ -160,7 +160,10 @@ export default function Present({ vision, onExit, forWhom, exitLabel = "Done", i
         </div>
       )}
       {/* 0478: a partner's cover sits over its first picture, full bleed (dimmed; the cover says what the picture is) */}
-      {partner && s.kind === "cover" && allPictures[0] && <div className="vp-hero" aria-hidden="true" style={{ backgroundImage: `url(${allPictures[0].im.src})` }} />}
+      {partner && s.kind === "cover" && allPictures[0] && <div className="vp-hero" aria-hidden="true">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a picture carried inside the link (data: URL) */}
+        <img src={allPictures[0].im.src} alt="" />
+      </div>}
       <div className="vp-stage"
         onPointerDown={(e) => { swipe.current = { x: e.clientX, y: e.clientY }; }}
         onPointerUp={(e) => {
@@ -250,7 +253,7 @@ export default function Present({ vision, onExit, forWhom, exitLabel = "Done", i
                       <button type="button" onClick={() => openBig(im)} aria-label={`Full screen: ${im.caption ?? pl.name}`}>
                         {/* eslint-disable-next-line @next/next/no-img-element -- a picture carried inside the link (data: URL) */}
                         <img src={im.src} alt={im.caption ?? pl.name} />
-                        <span className={`vp-pic-kind ${im.kind}`}>{IMAGE_KIND_WORD[im.kind]}</span>
+                        <span className="vp-pic-kind" data-kind={im.kind}>{IMAGE_KIND_WORD[im.kind]}</span>
                         <span className="vp-pic-full" aria-hidden="true">⤢</span>
                       </button>
                       <figcaption>{ims.length === 2 && <b>{i === 0 ? "First" : "Then"} · </b>}{im.caption}<span>{im.label}</span></figcaption>
@@ -424,10 +427,10 @@ export default function Present({ vision, onExit, forWhom, exitLabel = "Done", i
       </div>
       {/* IP1.4: said once, on the first slide — on a phone the line took room under every slide after it. */}
       {big !== null && allPictures[big] && (
-        <div className="vp-big" role="dialog" aria-modal="true" aria-label="Picture, full screen" onClick={() => setBig(null)}>
+        <div className="vp-lb" role="dialog" aria-modal="true" aria-label="Picture, full screen" onClick={() => setBig(null)}>
           {/* eslint-disable-next-line @next/next/no-img-element -- a picture carried inside the link (data: URL) */}
           <img src={allPictures[big].im.src} alt={allPictures[big].im.caption ?? allPictures[big].plan} onClick={(e) => e.stopPropagation()} />
-          <div className="vp-big-bar" onClick={(e) => e.stopPropagation()}>
+          <div className="vp-lb-bar" onClick={(e) => e.stopPropagation()}>
             <span><b>{IMAGE_KIND_WORD[allPictures[big].im.kind]}</b> · {allPictures[big].plan}{allPictures[big].im.caption ? ` — ${allPictures[big].im.caption}` : ""}<em>{allPictures[big].im.label}</em></span>
             <span className="flex gap-2">
               {allPictures.length > 1 && <button type="button" className="btn-sec btn-sm" aria-label="The picture before" onClick={() => setBig((big - 1 + allPictures.length) % allPictures.length)}>‹</button>}
