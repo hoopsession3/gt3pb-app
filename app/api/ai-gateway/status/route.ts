@@ -3,7 +3,7 @@ import { adminFromRequest, tenantFromRequest, userFromRequest } from "@/lib/apiA
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { limitsFit } from "@/lib/rateLimit";
 import { route } from "@/lib/apiRoute";
-import { getVercelOidcToken } from "@vercel/oidc";
+import { platformOidcToken } from "@/lib/vercelOidc";
 import { gatewayStatus, oidcTokenVia, spendPaused } from "@/lib/aiGateway";
 
 // THE AI GATEWAY, ASKED WHETHER IT KNOWS US (2026-12-16). Owners and admins only. One NON-BILLABLE read: GET
@@ -18,9 +18,10 @@ import { gatewayStatus, oidcTokenVia, spendPaused } from "@/lib/aiGateway";
 // AI_SPEND_PAUSED does not stop this read (it isn't inference); it is reported as spendPaused, true unless it is exactly
 // "false".
 //
-// THE TOKEN IS THE PLATFORM'S, NOT THE CALLER'S. It comes from @vercel/oidc's getVercelOidcToken(), which reads Vercel's
-// request context (off Vercel: the package's own local fallback). This route never reads an x-vercel-oidc-token header
-// from the incoming request: a client sending one changes nothing (scripts/routes.aigateway.test.mjs).
+// THE TOKEN IS THE PLATFORM'S, NOT THE CALLER'S. It comes from lib/vercelOidc's platformOidcToken(), which reads Vercel's
+// request context (or the function's VERCEL_OIDC_TOKEN). This route never reads an x-vercel-oidc-token header from the
+// incoming Request itself (scripts/routes.aigateway.test.mjs); what reaches the context is the platform's to fill, and the
+// gateway verifies any token's signature (lib/vercelOidc says the rest).
 //
 // Who may ask — app/api/playbook's gate (an owner-or-admin read: adminFromRequest, then tenantFromRequest), with a
 // signed-in check before it so "sign in" (401) and "not yours" (403) are told apart, and app/api/cron/digest's limits
@@ -41,7 +42,7 @@ async function get(req: Request) {
   ]))) return NextResponse.json({ ok: false, error: "Checked just now — try again in a minute." }, { status: 429, headers: PRIVATE });
 
   const s = await gatewayStatus({
-    token: await oidcTokenVia(() => getVercelOidcToken()),
+    token: await oidcTokenVia(() => platformOidcToken() ?? ""),
     spendPaused: spendPaused({ AI_SPEND_PAUSED: process.env.AI_SPEND_PAUSED }),
   });
   // Field by field, so nothing gatewayStatus might one day carry rides along.
