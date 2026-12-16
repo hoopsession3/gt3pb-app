@@ -5,7 +5,7 @@ import { menuKnowledge } from "@/lib/conciergeKb";
 import { menuOf, seedMenu, type Drink } from "@/lib/drinks";
 import { readCityOut, readMenuRows } from "@/lib/drinksRead";
 import { FOUNDING_MARKET } from "@/lib/markets";
-import { integrationTenant } from "@/lib/tenantScope";
+import { integrationTenant, isFoundingTenant } from "@/lib/tenantScope";
 import { ownerCorrections, logConvo } from "@/lib/agentKnowledge";
 import { claimSafe, CLAIM_FALLBACK } from "@/lib/claimGuard";
 import { etTimeLabel, etToday, etWhen } from "@/lib/dates";
@@ -131,7 +131,11 @@ async function post(req: Request) {
         .eq("category", "event").or("archetype.is.null,archetype.neq.private_booking")
         .not("published_at", "is", null)
         .gte("day", today).order("day").limit(8),
-      supabaseAdmin.from("subscription_plans").select("label, price_cents, period_days, active").eq("active", true).order("price_cents"),
+      // scoped-by: subscription_plans are the founding business's (0480, global keys, no tenant_id) — read only when the
+      // storefront this deployment speaks for IS the founding business; another storefront names no plans.
+      isFoundingTenant(integrationTenant())
+        ? supabaseAdmin.from("subscription_plans").select("label, price_cents, period_days, active").eq("active", true).order("price_cents")
+        : Promise.resolve({ data: [] as { label: string; price_cents: number; period_days: number; active: boolean }[], error: null }),
       readCityOut(supabaseAdmin, FOUNDING_MARKET),
       // THE ORDER BUTTON'S OWN ANSWER (R7): what Pay would say now — open, a pre-order made when the truck opens, packing
       // up, or when cup orders open. The concierge said "not currently open" through every pre-order window.
