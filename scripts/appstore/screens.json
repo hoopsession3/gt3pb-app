@@ -1,0 +1,42 @@
+{
+  "note": "App Store screenshots. Public customer screens only: never a signed-in, crew, vision or Deal Room screen. Captions follow the brand Source of Truth: no health claims, no web-purchase promotion.",
+  "origin": "https://app.gt3pb.com",
+  "device": {
+    "width": 440,
+    "height": 956,
+    "scale": 3
+  },
+  "canvas": {
+    "width": 1320,
+    "height": 2868,
+    "displayType": "APP_IPHONE_67"
+  },
+  "locale": "en-US",
+  "screens": [
+    {
+      "name": "1-menu",
+      "route": "/menu",
+      "headline": "Every ingredient named.",
+      "subline": "Cold-extracted coffee, real hydration and slow-simmered broth."
+    },
+    {
+      "name": "2-order",
+      "route": "/menu",
+      "tapButton": "SALTED MAPLE LATTE",
+      "headline": "Order ahead. Skip the line.",
+      "subline": "Pick a size and a stop — we brew it to order."
+    },
+    {
+      "name": "3-bottles",
+      "route": "/shop",
+      "headline": "Bottles by the pack.",
+      "subline": "Pick a size, then pick up at a stop or get it delivered."
+    },
+    {
+      "name": "4-book",
+      "route": "/book",
+      "headline": "Book the bar.",
+      "subline": "Offsites, run clubs, launches — tell us the basics."
+    }
+  ]
+}
