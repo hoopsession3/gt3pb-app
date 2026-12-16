@@ -1,0 +1,53 @@
+import { NextResponse } from "next/server";
+import { adminFromRequest, tenantFromRequest, userFromRequest } from "@/lib/apiAuth";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { limitsFit } from "@/lib/rateLimit";
+import { route } from "@/lib/apiRoute";
+import { getVercelOidcToken } from "@vercel/oidc";
+import { gatewayStatus, oidcTokenVia, spendPaused } from "@/lib/aiGateway";
+
+// THE AI GATEWAY, ASKED WHETHER IT KNOWS US (2026-12-16). Owners and admins only. One NON-BILLABLE read: GET
+// https://ai-gateway.vercel.sh/v1/credits with the deployment's Vercel OIDC token (lib/aiGateway.gatewayStatus). The answer is
+// { authenticated, status, workloadIdentity, spendPaused, hasCredits } — never the token, never a balance.
+//
+// PAID INFERENCE IS NOT HERE, AND NOT ANYWHERE IN THIS RELEASE. This route takes no model and no prompt — it reads no
+// body and no query — and it never calls chatJson, imageEdit or imageGenerate. Paid inference requires a separate,
+// approved release with a database-backed reservation ledger; until then no route dispatches it
+// (scripts/routes.aigateway.test.mjs holds every route under app/ to that).
+//
+// AI_SPEND_PAUSED does not stop this read (it isn't inference); it is reported as spendPaused, true unless it is exactly
+// "false".
+//
+// THE TOKEN IS THE PLATFORM'S, NOT THE CALLER'S. It comes from @vercel/oidc's getVercelOidcToken(), which reads Vercel's
+// request context (off Vercel: the package's own local fallback). This route never reads an x-vercel-oidc-token header
+// from the incoming request: a client sending one changes nothing (scripts/routes.aigateway.test.mjs).
+//
+// Who may ask — app/api/playbook's gate (an owner-or-admin read: adminFromRequest, then tenantFromRequest), with a
+// signed-in check before it so "sign in" (401) and "not yours" (403) are told apart, and app/api/cron/digest's limits
+// (lib/rateLimit, the caller's own before everyone's). Default deny: every answer but the last refuses.
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+const PRIVATE = { "Cache-Control": "private, no-store, max-age=0" };
+
+async function get(req: Request) {
+  const me = await userFromRequest(req);
+  if (!me) return NextResponse.json({ ok: false, error: "Sign in first." }, { status: 401, headers: PRIVATE });
+  if (!(await adminFromRequest(req))) return NextResponse.json({ ok: false, error: "Only an owner or an admin can check the AI gateway." }, { status: 403, headers: PRIVATE });
+  if (!(await tenantFromRequest(req))) return NextResponse.json({ ok: false, error: "no tenant on this session" }, { status: 401, headers: PRIVATE });
+  if (!supabaseAdmin) return NextResponse.json({ ok: false, error: "not configured" }, { status: 503, headers: PRIVATE });
+  if (!(await limitsFit(supabaseAdmin, [
+    { bucket: `aigw-status:u:${me.id}`, windowMs: 60_000, max: 6 },
+    { bucket: "aigw-status:all", windowMs: 60_000, max: 30 },
+  ]))) return NextResponse.json({ ok: false, error: "Checked just now — try again in a minute." }, { status: 429, headers: PRIVATE });
+
+  const s = await gatewayStatus({
+    token: await oidcTokenVia(() => getVercelOidcToken()),
+    spendPaused: spendPaused({ AI_SPEND_PAUSED: process.env.AI_SPEND_PAUSED }),
+  });
+  // Field by field, so nothing gatewayStatus might one day carry rides along.
+  return NextResponse.json({
+    ok: true, authenticated: s.authenticated, status: s.status, workloadIdentity: s.workloadIdentity, spendPaused: s.spendPaused, hasCredits: s.hasCredits,
+  }, { headers: PRIVATE });
+}
+
+export const GET = route("ai-gateway/status", get);
