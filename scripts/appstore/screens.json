@@ -1,5 +1,5 @@
 {
-  "note": "App Store screenshots. Public customer screens only: never a signed-in, crew, vision or Deal Room screen. Captions follow the brand Source of Truth: no health claims, no web-purchase promotion.",
+  "note": "App Store screenshots of the native iPhone app (capture.mjs --source native: the build:app export of the TestFlight build's commit, opened as the phone opens it). Public customer screens a signed-out customer sees in the app only. Captions are customer benefits, never interface labels, and never repeat what the screen already says (qa.mjs checks). Brand-lock mark and colours only; no health claims, no web-purchase promotion. The story: discover the menu → what's in it → stock up → bring GT3 to your event.",
   "origin": "https://app.gt3pb.com",
   "device": {
     "width": 440,
@@ -16,27 +16,79 @@
     {
       "name": "1-menu",
       "route": "/menu",
-      "headline": "Every ingredient named.",
-      "subline": "Cold-extracted coffee, real hydration and slow-simmered broth."
+      "headline": "Find your daily ritual.",
+      "subline": "Cold-extracted coffee, hydration and fuel from the GT3 truck."
     },
     {
-      "name": "2-order",
+      "name": "2-inside",
       "route": "/menu",
       "tapButton": "SALTED MAPLE LATTE",
-      "headline": "Order ahead. Skip the line.",
-      "subline": "Pick a size and a stop — we brew it to order."
+      "headline": "Know exactly what you're drinking.",
+      "subline": "Every ingredient listed. Nothing hidden."
     },
     {
       "name": "3-bottles",
       "route": "/shop",
-      "headline": "Bottles by the pack.",
-      "subline": "Pick a size, then pick up at a stop or get it delivered."
+      "headline": "Stock up for the week.",
+      "subline": "Your favorites by the bottle, picked up or delivered."
     },
     {
-      "name": "4-book",
+      "name": "4-events",
       "route": "/book",
-      "headline": "Book the bar.",
-      "subline": "Offsites, run clubs, launches — tell us the basics."
+      "scroll": {
+        "text": "Event date",
+        "offset": 28
+      },
+      "headline": "Bring GT3 to your event.",
+      "subline": "Premium performance fuel. Wherever you gather.",
+      "fill": [
+        {
+          "selector": "input[type=\"date\"]",
+          "value": "2027-04-17"
+        },
+        {
+          "placeholder": "50",
+          "value": "120"
+        },
+        {
+          "placeholder": "Your address, venue, or city",
+          "value": "Riverside Park, Charlotte"
+        },
+        {
+          "selector": "textarea",
+          "value": "Saturday run club, 120 runners. Bar at the finish line from 9am."
+        },
+        {
+          "placeholder": "Your name",
+          "value": "Jordan Ellis"
+        },
+        {
+          "placeholder": "you@email.com",
+          "value": "jordan@example.com"
+        }
+      ],
+      "note": "The example request is typed into the form for the picture and never sent."
     }
-  ]
+  ],
+  "readRpcs": [],
+  "layout": {
+    "markViewBox": "262 344 684 396",
+    "markTop": 96,
+    "markWidth": 300,
+    "captionTop": 326,
+    "sideMargin": 90,
+    "headlineSize": 112,
+    "sublineSize": 52,
+    "ruleGap": 40,
+    "deviceTop": 840,
+    "deviceBottom": 60,
+    "bezel": 16
+  },
+  "qa": {
+    "thumbWidth": 230,
+    "minThumbHeadlinePx": 18,
+    "minThumbSublinePx": 8,
+    "maxEmpty": 0.4,
+    "minGap": 48
+  }
 }
