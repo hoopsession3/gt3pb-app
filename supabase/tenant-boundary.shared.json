@@ -1,0 +1,257 @@
+{
+ "_why": "Every API-reachable table, view, SECURITY DEFINER function and storage bucket that carries NO business boundary of its own, and why that is right. Read by scripts/tenant.boundary.audit.mjs: anything reachable, unbounded and not listed here fails the audit; an entry that no longer matches anything also fails. Classes: own-rows (bounded by the caller's identity: a person belongs to one business), delegated (the first thing it does is call a function that checks the business), shared-by-design (the same for every business, no business's rows), platform (the platform operator's own, cross-business authority named), link-capability (a bearer link or ticket: whoever holds it may see that one thing, by design), reviewed (read line by line: its writes key off rows it fetched or made under the business, which the audit's text check cannot follow), residual (a known gap kept on purpose until a named decision — listed in the 0480 assessment). Added 2026-12-16 with 0480.",
+ "relations": {
+  "alert_reads": {
+   "class": "own-rows",
+   "reason": "A person's own read marks: every policy is user_id = auth.uid(); no business's rows but the caller's own."
+  },
+  "alert_snoozes": {
+   "class": "own-rows",
+   "reason": "A person's own snoozes: user_id = auth.uid() for every command."
+  },
+  "cup_reminders": {
+   "class": "own-rows",
+   "reason": "A person's own cup reminders: read only where user_id = auth.uid(); written by keep_cup_reminder for the caller."
+  },
+  "notif_prefs": {
+   "class": "own-rows",
+   "reason": "A person's own notification preferences: user_id = auth.uid() for every command."
+  },
+  "text_consents": {
+   "class": "own-rows",
+   "reason": "A person's own SMS consent record: read only where user_id = auth.uid()."
+  },
+  "tenants": {
+   "class": "own-rows",
+   "reason": "The business list: its only policy reads (is_staff() and id = effective_tenant()) — a caller sees their own business's row and nothing else; no write policy."
+  },
+  "market_live": {
+   "class": "shared-by-design",
+   "reason": "A definer view of each market's public storefront state (live, lead hours, pay-at-pickup, opens-on) — what a signed-out visitor is meant to see; markets themselves are the founding business's (0480 'business boundary')."
+  },
+  "platform_admins": {
+   "class": "platform",
+   "reason": "Who holds platform (cross-business) authority (0480): a person reads only their own row (user_id = auth.uid()); no API role may write it — the database owner grants and revokes in the SQL editor."
+  }
+ },
+ "functions": {
+  "alert_claimants(p_alerts uuid[])": {
+   "class": "own-rows",
+   "reason": "Names who claimed alerts the caller has seen (team_alert_seen_by(a.id, auth.uid())); alerts are tenant-isolated."
+  },
+  "attach_referral(code text)": {
+   "class": "own-rows",
+   "reason": "Attaches a referral to the caller's own profile."
+  },
+  "cancel_any_order(p_channel text, p_id uuid)": {
+   "class": "delegated",
+   "reason": "Routes to cancel_own_order / cancel_own_reservation / cancel_own_delivery, each of which acts only on the caller's own order."
+  },
+  "cancel_by_ticket(p_ticket uuid)": {
+   "class": "link-capability",
+   "reason": "A guest's order ticket (an unguessable uuid) cancels that one order — a bearer capability, by design (0401)."
+  },
+  "cancel_own_delivery(p_id uuid)": {
+   "class": "own-rows",
+   "reason": "Only the caller's own delivery order (user_id = auth.uid())."
+  },
+  "cancel_own_order(p_order uuid)": {
+   "class": "own-rows",
+   "reason": "Only the caller's own order (user_id = auth.uid())."
+  },
+  "cancel_own_reservation(p_id uuid)": {
+   "class": "own-rows",
+   "reason": "Only the caller's own reservation."
+  },
+  "cancel_reserve_claim(p_claim uuid)": {
+   "class": "own-rows",
+   "reason": "Only the caller's own reserve claim."
+  },
+  "current_tenant()": {
+   "class": "own-rows",
+   "reason": "Returns the caller's own business id — the boundary's own source."
+  },
+  "drop_cup_reminder(p_stop uuid)": {
+   "class": "own-rows",
+   "reason": "Removes the caller's own reminder."
+  },
+  "keep_cup_reminder(p_stop uuid, p_at timestamp with time zone)": {
+   "class": "own-rows",
+   "reason": "Keeps the caller's own reminder."
+  },
+  "keep_app_push_token(p_token text)": {
+   "class": "own-rows",
+   "reason": "Registers the caller's own device token; the row is stamped with the caller's business."
+  },
+  "keep_push_device(p_endpoint text, p_p256dh text, p_auth text, p_crew boolean, p_wants_live boolean)": {
+   "class": "own-rows",
+   "reason": "Registers the caller's own push endpoint; the row is stamped with the caller's business."
+  },
+  "release_push_device(p_endpoint text)": {
+   "class": "own-rows",
+   "reason": "Releases the caller's own push endpoint."
+  },
+  "password_not_now()": {
+   "class": "own-rows",
+   "reason": "Marks the caller's own account."
+  },
+  "track_user(p_action text, p_is_login boolean)": {
+   "class": "own-rows",
+   "reason": "Counts the caller's own activity; user_activity is stamped from the caller's profile (0480)."
+  },
+  "my_member_benefits()": {
+   "class": "own-rows",
+   "reason": "The caller's own benefits."
+  },
+  "set_office_standing(p_account uuid, p_active boolean, p_gallons numeric)": {
+   "class": "own-rows",
+   "reason": "Refuses unless the business account is the caller's own (acct.user_id = auth.uid())."
+  },
+  "set_order_eta(p_order uuid, p_eta text)": {
+   "class": "own-rows",
+   "reason": "Only the caller's own order (user_id = auth.uid())."
+  },
+  "respond_to_offer(p_id uuid, p_action text, p_note text)": {
+   "class": "own-rows",
+   "reason": "Only the candidate the offer names (their account or proven address, 0401)."
+  },
+  "respond_to_agreement(p_id uuid, p_action text, p_note text)": {
+   "class": "own-rows",
+   "reason": "Only the operator the agreement names (their account or proven address, 0401)."
+  },
+  "is_admin()": {
+   "class": "own-rows",
+   "reason": "Answers about the caller only. Business-scoped by the boundary on every table it is paired with (0480); cross-business authority is is_platform_admin()."
+  },
+  "is_owner()": {
+   "class": "own-rows",
+   "reason": "Answers about the caller only; cross-business authority is is_platform_owner()."
+  },
+  "is_staff()": {
+   "class": "own-rows",
+   "reason": "Answers about the caller only."
+  },
+  "is_company_member(p_company uuid)": {
+   "class": "own-rows",
+   "reason": "Whether the CALLER belongs to a company (company_members where user_id = auth.uid())."
+  },
+  "is_market_lead(p_market text)": {
+   "class": "own-rows",
+   "reason": "Whether the caller leads a market."
+  },
+  "leads_market()": {
+   "class": "own-rows",
+   "reason": "The market the caller leads."
+  },
+  "market_visible(p_market text)": {
+   "class": "own-rows",
+   "reason": "Whether the caller's market scope includes a market; narrows, never widens, what a policy allows."
+  },
+  "office_member_can(p_company uuid, p_location uuid, p_action text)": {
+   "class": "own-rows",
+   "reason": "Whether the CALLER's company membership allows an action."
+  },
+  "two_step_ok()": {
+   "class": "own-rows",
+   "reason": "Whether the caller's session meets the caller's business's second-step rule (reads the caller's own profile and factors)."
+  },
+  "two_step_state()": {
+   "class": "own-rows",
+   "reason": "The caller's own second-step state, under the caller's business's setting (profiles.tenant_id of auth.uid())."
+  },
+  "require_two_step(p_on boolean)": {
+   "class": "own-rows",
+   "reason": "Sets the second-step rule for the caller's OWN business (profiles.tenant_id of auth.uid()); is_owner()-gated."
+  },
+  "vision_share_review(p_share uuid, p_draft jsonb)": {
+   "class": "delegated",
+   "reason": "First call is vision_share_candidate(p_share, p_draft, false), which refuses a link that is not effective_tenant()'s (0472)."
+  },
+  "vision_share_publish(p_share uuid, p_draft jsonb, p_fingerprint text, p_confirm text[])": {
+   "class": "delegated",
+   "reason": "First call is vision_share_candidate(p_share, p_draft, true), which refuses a link that is not effective_tenant()'s and locks it (0472)."
+  },
+  "vision_shared(p_token text)": {
+   "class": "link-capability",
+   "reason": "A customer's link: the token is the capability, and it serves exactly the published revision of that one link (0447/0467/0472/0478)."
+  },
+  "order_shared(p_share uuid)": {
+   "class": "link-capability",
+   "reason": "A shared order view by its unguessable share id — a bearer capability, by design."
+  },
+  "order_ticket(p_ticket uuid)": {
+   "class": "link-capability",
+   "reason": "A guest's own order by its ticket uuid — a bearer capability (0401)."
+  },
+  "ticket_eta(p_ticket uuid, p_eta text)": {
+   "class": "link-capability",
+   "reason": "A guest says they are on the way, by their ticket uuid — a bearer capability (0401)."
+  },
+  "stop_menu(p_stop uuid)": {
+   "class": "shared-by-design",
+   "reason": "A public stop's menu — what the storefront shows signed out."
+  },
+  "track_guest()": {
+   "class": "shared-by-design",
+   "reason": "Increments today's signed-out visit counter (guest_daily, the founding business's); writes no business's rows and reads none."
+  },
+  "office_cutoff(p_date date, p_market text)": {
+   "class": "shared-by-design",
+   "reason": "A pure calculation of a market's order cutoff from its time zone and window; no business's rows returned."
+  },
+  "office_local_today(p_market text)": {
+   "class": "shared-by-design",
+   "reason": "Today's date in a market's time zone."
+  },
+  "office_tz(p_market text)": {
+   "class": "shared-by-design",
+   "reason": "A market's time zone."
+  },
+  "office_price(p company_programs)": {
+   "class": "shared-by-design",
+   "reason": "A pure function of the program row the caller already holds."
+  },
+  "office_window(p company_programs)": {
+   "class": "shared-by-design",
+   "reason": "A pure function of the program row the caller already holds."
+  },
+  "reserve_closes_at(p_reserve uuid)": {
+   "class": "shared-by-design",
+   "reason": "When a public reserve closes — shown to customers on the storefront."
+  },
+  "effective_tenant()": {
+   "class": "own-rows",
+   "reason": "Returns the caller's business (the founding one with no session, as 0134 decided) — the boundary's own source."
+  },
+  "crew_heartbeat(p_device text, p_surface text, p_app text, p_app_build text, p_feed text, p_alerts_on boolean, p_wake_lock boolean)": {
+   "class": "own-rows",
+   "reason": "Upserts the caller's own device row: inserted with v_tenant := effective_tenant() and conflicting on (tenant_id, device_id, surface), so it can only ever touch the caller's business's row for that device."
+  },
+  "ring_my_devices()": {
+   "class": "own-rows",
+   "reason": "Rings the caller's own devices: every read and write is keyed by v_user = auth.uid() (alerts targeted at them, their push subscriptions); the alert it raises is stamped effective_tenant()."
+  },
+  "office_change_delivery(p_order uuid, p_change text, p_gallons numeric, p_to date, p_note text, p_reason text, p_key uuid)": {
+   "class": "reviewed",
+   "reason": "Reviewed 2026-12-16: the order is fetched where id = p_order and tenant_id = effective_tenant() and every write keys off it; the one read the audit cannot place is live_status where id = 1 (the founding business's singleton office minimum), which returns a number, not another business's row."
+  },
+  "office_open_dates(p_order uuid)": {
+   "class": "reviewed",
+   "reason": "Reviewed 2026-12-16: the order is fetched under effective_tenant(); its program is read by o.program_id and other orders by o.location_id / p.id — all keyed off that order, so only the caller's business's rows are compared; it returns dates, never rows."
+  },
+  "set_eighty_six(p_product uuid, p_market text, p_out boolean)": {
+   "class": "reviewed",
+   "reason": "Reviewed 2026-12-16: the product must be effective_tenant()'s (raises otherwise); the read the audit cannot place is the market list (markets: the founding business's, 0480 'business boundary'), checked only for existence."
+  }
+ },
+ "buckets": {
+  "avatars": {
+   "class": "own-rows",
+   "reason": "A person's own folder ((storage.foldername(name))[1] = auth.uid()) for every command; a public bucket by design (profile pictures)."
+  },
+  "library-intake": {
+   "class": "own-rows",
+   "reason": "Already foldered by business: every policy requires (storage.foldername(name))[1] = effective_tenant() (0461)."
+  }
+ }
+}
