@@ -1,0 +1,61 @@
+/* THE DESIGN STUDIO'S STYLESHEET (2026-12-16) — loaded with components/vision/DesignStudio only (owners and admins, under
+   The store). House tokens throughout; the plan and 3D views keep The store's own look (studio.css). Canvas first: the
+   view and the panel side by side where there is width, stacked on a phone. */
+.ds{display:flex;flex-direction:column;gap:12px;min-width:0;padding:14px;color:var(--cream)}
+.ds-closed{cursor:default}
+.ds-head{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.ds-h{margin:0;font-family:var(--sans);font-weight:800;font-size:22px;letter-spacing:-.01em}
+.ds-h3{margin:4px 0 0;font-family:var(--sans);font-weight:700;font-size:15px;color:var(--cream)}
+.ds-pick{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.ds-pick .prod-f{min-width:180px;flex:1 1 180px}
+.ds-work{display:flex;flex-direction:column;gap:10px;min-width:0}
+.ds-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ds-msg{padding:8px 10px;border-left:2px solid var(--gold2);background:rgba(200,166,97,.08)}
+.ds-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media (min-width:980px){.ds-work .ds-grid{grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr)}}
+.ds-canvas,.ds-side,.ds-panel{display:flex;flex-direction:column;gap:10px;min-width:0}
+.ds-pane{position:relative;height:min(62vh,520px);min-height:300px;overflow:hidden}
+.ds-pane.vz-studio{gap:0}
+.ds-3d{position:absolute;inset:0;filter:var(--ds-light,none)}
+.ds-views{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+/* the words over the picture (SignOverlay): vector text, never pixels */
+.ds-signs{position:absolute;inset:0;pointer-events:none}
+.ds-sign-main{position:absolute;left:50%;top:12px;transform:translateX(-50%);width:min(64%,420px);height:auto}
+.ds-sign-menu{position:absolute;right:12px;top:84px;width:min(34%,190px);height:auto}
+.ds-sign-plate{fill:rgba(20,18,14,.82);stroke:var(--gold2);stroke-width:1.5}
+.ds-sign-t{fill:var(--cream);font-family:var(--sans);font-weight:800;font-size:28px;letter-spacing:.06em}
+.ds-sign-s{fill:var(--gold2);font-family:var(--sans);font-size:13px;letter-spacing:.04em}
+.ds-sign-mh{fill:var(--gold2);font-family:var(--sans);font-weight:800;font-size:15px;letter-spacing:.08em}
+.ds-sign-ml{fill:var(--cream);font-family:var(--sans);font-size:13px}
+.ds-sign-rest{position:absolute;left:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:6px}
+.ds-sign-chip{padding:4px 8px;border:1px solid var(--gold2);background:rgba(20,18,14,.82);font-family:var(--sans);font-weight:700;font-size:12px;color:var(--cream)}
+/* before and after */
+.ds-cmp-wrap{display:flex;flex-direction:column;gap:10px}
+.ds-cmp{display:flex;flex-direction:column;gap:6px}
+.ds-cmp-frame{position:relative;height:min(52vh,440px);min-height:260px;overflow:hidden;background:var(--char3);touch-action:pan-y;cursor:ew-resize}
+.ds-cmp-layer{position:absolute;inset:0;pointer-events:none}
+.ds-cmp-layer.after{clip-path:inset(0 0 0 var(--at,50%))}
+.ds-cmp-img{width:100%;height:100%;object-fit:cover;display:block}
+.ds-cmp-rule{position:absolute;top:0;bottom:0;left:var(--at,50%);width:2px;margin-left:-1px;background:var(--gold2);pointer-events:none}
+.ds-cmp-knob{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:6px 8px;background:var(--gold2);color:#141210;font-family:var(--sans);font-weight:800;font-size:13px;white-space:nowrap}
+.ds-cmp-tag{position:absolute;top:10px;max-width:46%;padding:4px 8px;background:rgba(20,18,14,.8);font-family:var(--sans);font-weight:700;font-size:12px;color:var(--cream);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ds-cmp-tag em{font-style:normal;font-weight:400;color:var(--cream-m)}
+.ds-cmp-tag.l{left:10px}
+.ds-cmp-tag.r{right:10px}
+.ds-cmp-range{width:100%;accent-color:var(--gold2)}
+.ds-diff{display:flex;flex-direction:column;gap:2px}
+/* the panel */
+.ds-say{display:flex;gap:8px;align-items:flex-end}
+.ds-insp,.ds-light{display:flex;flex-direction:column;gap:8px;padding-top:6px;border-top:1px solid var(--line)}
+.ds-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.ds-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.ds-row{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+.ds-mono{font-family:var(--mono);font-size:13px}
+.ds-thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+.ds-thumb{margin:0;display:flex;flex-direction:column;gap:4px;min-width:0}
+.ds-thumb img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:var(--r-lg)}
+.ds-thumb img.ds-old{opacity:.5;filter:grayscale(.7)}
+.ds-pub-img{width:min(100%,360px);border-radius:var(--r-lg)}
+.ds-signbox{display:flex;flex-direction:column;gap:8px;margin:0;padding:10px 0 0;border:0;border-top:1px solid var(--line)}
+.ds-warn-t{color:var(--tone-warn)}
+.ds-danger{color:var(--tone-crit)}
