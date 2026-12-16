@@ -16338,25 +16338,6 @@ Promise.all(PENDING).then(() => {
   const er = R.resolveRecipe(edited);
   ok("recipe: an edited amount reaches the batch line and the build step, and the yield with it", /8 fl oz DUSK cold brew/.test(er.batch) && /makes 11\.5 fl oz/.test(er.batch)
     && er.brew.some((x) => /^Single mix: 8 fl oz DUSK cold brew.*makes 11\.5 fl oz\. Large batch: 85 fl oz DUSK/.test(x)) && !er.brew.some((x) => /\{\{/.test(x)), er.brew);
-  ok("recipe: a step that types a table amount by hand is caught; the syrup's own preparation is not", R.repeatedQuantities({ ...sm, brew: [...sm.brew, "Add 2 fl oz A2 goat milk."] }).length === 1
-    && R.repeatedQuantities(sm).length === 0);
-  ok("recipe: every structured recipe in the cookbook takes its quantities from its amounts (none typed twice)", Object.values(CB).every((b) => R.quantityReport(b).repeated === 0));
-  ok("recipe: an amount names itself in tablespoons only when it is a small half-ounce measure", R.amountText(1.5, "fl oz") === "1.5 fl oz (3 tbsp)" && R.amountText(2, "fl oz") === "2 fl oz" && R.amountText(18, "fl oz") === "18 fl oz");
-  // The answer first, from the table — the published version, or the built-in one (2026-11-21).
-  const ga = R.ingredientAnswer("How much goat milk goes in the Salted Maple Latte?", sm);
-  ok("recipe: an ingredient's amount is answered first, from the table — \"2 fl oz for one mix, or 24 fl oz for the large batch.\"", ga?.lead === "2 fl oz for one mix, or 24 fl oz for the large batch." && ga?.item === "A2 goat milk", ga);
-  ok("recipe: …the syrup, with its spoon measure; a question that isn't one ingredient's amount isn't answered from the table",
-    R.ingredientAnswer("how much salted maple syrup per mix?", sm)?.lead === "1.5 fl oz (3 tbsp) for one mix, or 18 fl oz for the large batch."
-    && R.ingredientAnswer("How do I make a Salted Maple Latte?", sm) === null && R.ingredientAnswer("how much does it cost?", sm) === null);
-  ok("recipe: …and follows an edited table (a test fixture value, never the recipe)", R.ingredientAnswer("how much goat milk?", { ...sm, amounts: sm.amounts.map((a) => (a.item === "A2 goat milk" ? { ...a, single: 2.5 } : a)) })?.lead === "2.5 fl oz for one mix, or 24 fl oz for the large batch.");
-  ok("recipe: the main screens say \"Current recipe\"; version and publication details are the History's", R.CURRENT === "Current recipe");
-  ok("recipe: only an owner or an admin is worded as a publisher", R.canPublishRecipes({ role: "owner" }) && R.canPublishRecipes({ role: "admin" }) && !R.canPublishRecipes({ role: "operator" }) && !R.canPublishRecipes(null));
-  ok("recipe: nothing changed is nothing listed", R.changes(sm, sm).length === 0);
-  ok("recipe: an empty recipe and a bad number are refused", R.problems({}).length === 1 && R.problems({ amounts: [{ item: "x", single: -1, large: null, unit: "fl oz" }] }).length === 1);
-  const book = { salted_maple: { ...sm, aliases: ["Nino's"] }, rise: {} };
-  const names = { salted_maple: "Salted Maple Latte", rise: "Rise" };
-  ok("recipe: a question finds its recipe by name, by alias, possessive or not", R.matchRecipe("how much syrup in the salted maple latte?", book, names) === "salted_maple"
-    && R.matchRecipe("what's in a Nino's", book, names) === "salted_maple" && R.matchRecipe("how do I make a nino", book, names) === "salted_maple" && R.matchRecipe("hello", book, names) === null);
   ok("vision: a link that asks for no money says \"What's proposed\", not \"What's being funded\" (a partner is not an investor)",
     (() => { const px = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "components/vision/Proposition.tsx"), "utf8");
       return /const funding = pr\.has\.sought \|\| pr\.has\.uses;/.test(px) && /funding \? <>What&apos;s being funded<\/> : <>What&apos;s proposed<\/>/.test(px); })());
@@ -16388,6 +16369,25 @@ Promise.all(PENDING).then(() => {
         && /where exists \(select 1 from public\.vision_plan_images i where i\.id = \(im ->> 'id'\)::uuid/.test(m)
         && /revoke all on public\.vision_plan_images from public, anon;/.test(m) && /'deal', 'src'\]\)\)/.test(m)
         && /"deal", "src"\]\);/.test(rd("lib/sharePreview.ts")) && /\^data:image\\\/\(webp\|jpeg\|png\);base64,/.test(rd("lib/visionRead.ts")); })());
+  ok("recipe: a step that types a table amount by hand is caught; the syrup's own preparation is not", R.repeatedQuantities({ ...sm, brew: [...sm.brew, "Add 2 fl oz A2 goat milk."] }).length === 1
+    && R.repeatedQuantities(sm).length === 0);
+  ok("recipe: every structured recipe in the cookbook takes its quantities from its amounts (none typed twice)", Object.values(CB).every((b) => R.quantityReport(b).repeated === 0));
+  ok("recipe: an amount names itself in tablespoons only when it is a small half-ounce measure", R.amountText(1.5, "fl oz") === "1.5 fl oz (3 tbsp)" && R.amountText(2, "fl oz") === "2 fl oz" && R.amountText(18, "fl oz") === "18 fl oz");
+  // The answer first, from the table — the published version, or the built-in one (2026-11-21).
+  const ga = R.ingredientAnswer("How much goat milk goes in the Salted Maple Latte?", sm);
+  ok("recipe: an ingredient's amount is answered first, from the table — \"2 fl oz for one mix, or 24 fl oz for the large batch.\"", ga?.lead === "2 fl oz for one mix, or 24 fl oz for the large batch." && ga?.item === "A2 goat milk", ga);
+  ok("recipe: …the syrup, with its spoon measure; a question that isn't one ingredient's amount isn't answered from the table",
+    R.ingredientAnswer("how much salted maple syrup per mix?", sm)?.lead === "1.5 fl oz (3 tbsp) for one mix, or 18 fl oz for the large batch."
+    && R.ingredientAnswer("How do I make a Salted Maple Latte?", sm) === null && R.ingredientAnswer("how much does it cost?", sm) === null);
+  ok("recipe: …and follows an edited table (a test fixture value, never the recipe)", R.ingredientAnswer("how much goat milk?", { ...sm, amounts: sm.amounts.map((a) => (a.item === "A2 goat milk" ? { ...a, single: 2.5 } : a)) })?.lead === "2.5 fl oz for one mix, or 24 fl oz for the large batch.");
+  ok("recipe: the main screens say \"Current recipe\"; version and publication details are the History's", R.CURRENT === "Current recipe");
+  ok("recipe: only an owner or an admin is worded as a publisher", R.canPublishRecipes({ role: "owner" }) && R.canPublishRecipes({ role: "admin" }) && !R.canPublishRecipes({ role: "operator" }) && !R.canPublishRecipes(null));
+  ok("recipe: nothing changed is nothing listed", R.changes(sm, sm).length === 0);
+  ok("recipe: an empty recipe and a bad number are refused", R.problems({}).length === 1 && R.problems({ amounts: [{ item: "x", single: -1, large: null, unit: "fl oz" }] }).length === 1);
+  const book = { salted_maple: { ...sm, aliases: ["Nino's"] }, rise: {} };
+  const names = { salted_maple: "Salted Maple Latte", rise: "Rise" };
+  ok("recipe: a question finds its recipe by name, by alias, possessive or not", R.matchRecipe("how much syrup in the salted maple latte?", book, names) === "salted_maple"
+    && R.matchRecipe("what's in a Nino's", book, names) === "salted_maple" && R.matchRecipe("how do I make a nino", book, names) === "salted_maple" && R.matchRecipe("hello", book, names) === null);
   ok("recipe: a recipe question with nothing on file still counts as one (Create recipe draft)", R.isRecipeAsk("what's the recipe for pumpkin foam?") && !R.isRecipeAsk("when is the market?"));
   ok("recipe: the version line says built-in until something is published, then the number, date and publisher", /Built-in/.test(R.sourceLine(undefined))
     && /^Published v2 · Nov 20, 2026 · by Ryan$/.test(R.sourceLine({ source: "published", id: "x", version: 2, publishedAt: "2026-11-20T18:00:00Z", publishedBy: "Ryan" })));
