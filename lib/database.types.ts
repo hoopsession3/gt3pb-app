@@ -12545,6 +12545,60 @@ export type Database = {
           },
         ]
       }
+      vision_plan_images: {
+        Row: {
+          id: string
+          tenant_id: string
+          plan_id: string
+          kind: string
+          caption: string | null
+          label: string
+          data_url: string
+          sort: number
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id?: string
+          plan_id: string
+          kind: string
+          caption?: string | null
+          label: string
+          data_url: string
+          sort?: number
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          plan_id?: string
+          kind?: string
+          caption?: string | null
+          label?: string
+          data_url?: string
+          sort?: number
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vision_plan_images_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "vision_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vision_plan_images_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       vision_plan_money: {
         Row: {
           id: string
@@ -12598,53 +12652,6 @@ export type Database = {
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      vision_plan_images: {
-        Row: {
-          id: string
-          tenant_id: string | null
-          plan_id: string
-          kind: string
-          caption: string | null
-          label: string
-          data_url: string
-          sort: number
-          created_by: string | null
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          tenant_id?: string | null
-          plan_id: string
-          kind: string
-          caption?: string | null
-          label: string
-          data_url: string
-          sort?: number
-          created_by?: string | null
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          tenant_id?: string | null
-          plan_id?: string
-          kind?: string
-          caption?: string | null
-          label?: string
-          data_url?: string
-          sort?: number
-          created_by?: string | null
-          created_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "vision_plan_images_plan_id_fkey"
-            columns: ["plan_id"]
-            isOneToOne: false
-            referencedRelation: "vision_plans"
             referencedColumns: ["id"]
           },
         ]
@@ -14515,6 +14522,8 @@ export type Database = {
         { Args: Record<PropertyKey, never>; Returns: undefined }
       hold_reserve:
         { Args: { p_user: string | null; p_reserve: string | null; p_qty: number | null; p_key: string | null }; Returns: Json }
+      image_header_dims:
+        { Args: { b: string | null }; Returns: number[] }
       is_admin:
         { Args: Record<PropertyKey, never>; Returns: boolean }
       is_coffee:
@@ -14859,9 +14868,13 @@ export type Database = {
         { Args: { a: Json | null; keys: string[] | null }; Returns: Json }
       vision_share_live:
         { Args: { s: Database["public"]["Tables"]["vision_shares"]["Row"] | null }; Returns: Json }
+      vision_share_live_0472:
+        { Args: { s: Database["public"]["Tables"]["vision_shares"]["Row"] | null }; Returns: Json }
       vision_share_material:
         { Args: { p: Json | null; p_tenant: string | null }; Returns: string[] }
       vision_share_payload:
+        { Args: { s: Database["public"]["Tables"]["vision_shares"]["Row"] | null }; Returns: Json }
+      vision_share_payload_0467:
         { Args: { s: Database["public"]["Tables"]["vision_shares"]["Row"] | null }; Returns: Json }
       vision_share_preview:
         { Args: { p_share?: string | null; p_draft?: Json | null }; Returns: Json }
