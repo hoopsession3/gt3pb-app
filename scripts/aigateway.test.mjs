@@ -94,7 +94,7 @@ for (const v of [" FALSE ", "False", "FALSE", " false", "false ", "false\n"]) {
   ok("AI_GATEWAY_API_KEY overrides the OIDC token when set", f.calls[0].init.headers.authorization === "Bearer override-key");
   const f2 = spyFetch(good()), L2 = ledger();
   await G.chatJson(REQ, { reserver: L2, fetch: f2, env: { AI_SPEND_PAUSED: "false" }, token: async () => "from-provider" });
-  ok("a token provider (e.g. @vercel/oidc) is used when given", f2.calls[0].init.headers.authorization === "Bearer from-provider"); }
+  ok("a token provider (lib/vercelOidc's platformOidcToken) is used when given", f2.calls[0].init.headers.authorization === "Bearer from-provider"); }
 
 // ── 6. images: the same guard path, not wired ──────────────────────────────────────────────────────────────────────
 { const f = spyFetch(good()), L = ledger();
