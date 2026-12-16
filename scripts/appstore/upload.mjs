@@ -29,12 +29,50 @@ export function cutParts(buf, ops) {
   return ops.map((o) => ({ ...o, part: buf.subarray(o.offset, o.offset + o.length) }));
 }
 
+// WHAT APPLE TAKES (App Store Connect Help › Screenshot specifications, read 2026-12-16): .png/.jpg/.jpeg; "Images can't
+// include alpha channels or transparencies"; "at least one screenshot and … up to 10 screenshots per device size". The
+// iPhone 6.9" slot (iPhone 17 Pro Max / 16 Pro Max …) takes 1260 × 2736, 1290 × 2796 or 1320 × 2868 portrait. The API
+// has no APP_IPHONE_69: that slot is APP_IPHONE_67, which App Store Connect labels 6.9" and which takes all three sizes.
+// Apple states no byte limit; 10 MB is this script's own ceiling (a 1320 × 2868 RGB PNG is ~1–4 MB).
+export const DISPLAY_SIZES = { APP_IPHONE_67: [[1260, 2736], [1290, 2796], [1320, 2868]] };
+export const MAX_SHOTS = 10, MIN_SHOTS = 1, MAX_BYTES = 10 * 1024 * 1024;
+const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/** One PNG as Apple takes it: the exact canvas, 8-bit RGB (colour type 2), no tRNS chunk, within the byte ceiling. */
+export function validateShot(buf, { width, height } = { width: 1320, height: 2868 }) {
+  if (!Buffer.isBuffer(buf) || buf.length < 33 || !buf.subarray(0, 8).equals(PNG_SIG)) throw new Error("not a PNG");
+  if (buf.length > MAX_BYTES) throw new Error(`${buf.length} bytes — over ${MAX_BYTES}`);
+  if (buf.toString("latin1", 12, 16) !== "IHDR") throw new Error("PNG without IHDR first");
+  const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20), depth = buf[24], type = buf[25];
+  if (w !== width || h !== height) throw new Error(`${w} × ${h}, not ${width} × ${height}`);
+  if (type !== 2) throw new Error(`PNG colour type ${type} — Apple takes no alpha channel: RGB (type 2) only`);
+  if (depth !== 8) throw new Error(`bit depth ${depth}, not 8`);
+  for (let at = 8; at + 8 <= buf.length;) {
+    const len = buf.readUInt32BE(at), name = buf.toString("latin1", at + 4, at + 8);
+    if (name === "tRNS") throw new Error("PNG carries transparency (tRNS)");
+    if (name === "IEND") return { width: w, height: h, bytes: buf.length };
+    at += 12 + len;
+  }
+  throw new Error("PNG without IEND (cut short)");
+}
+
+/** The whole set, before anything in App Store Connect is touched: every file as Apple takes it and as the manifest
+ *  says, 1–10 of them, the display type's size, and the native app's own screens of the build's commit. */
 export function checkManifest(dir) {
   const m = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+  const sizes = DISPLAY_SIZES[m.displayType];
+  if (!sizes) throw new Error(`display type ${m.displayType} is not one this script knows (${Object.keys(DISPLAY_SIZES).join(", ")})`);
+  if (!Array.isArray(m.screens) || m.screens.length < MIN_SHOTS || m.screens.length > MAX_SHOTS) throw new Error(`${m.screens?.length ?? 0} screenshots — Apple takes ${MIN_SHOTS} to ${MAX_SHOTS} per set`);
+  if (new Set(m.screens.map((s) => s.file)).size !== m.screens.length) throw new Error("the same file twice");
+  if (m.source !== "native") throw new Error(`source is ${m.source ?? "unstated"} — only the native app's own screens go to the App Store (capture.mjs --source native)`);
+  if (m.qa?.passed !== true) throw new Error(`visual QA did not pass (${(m.qa?.problems ?? ["no QA recorded"]).join("; ")}) — capture.mjs must pass it`);
+  if (m.bundle?.matchesBuild !== true || !/^[0-9a-f]{40}$/.test(m.bundle?.commit ?? "")) throw new Error("the manifest does not say the bundle is the build's commit");
   for (const s of m.screens) {
+    if (!sizes.some(([w, h]) => w === s.width && h === s.height)) throw new Error(`${s.file}: ${s.width} × ${s.height} is not a ${m.displayType} size`);
     const buf = readFileSync(join(dir, s.file));
     const got = createHash("sha256").update(buf).digest("hex");
     if (got !== s.sha256) throw new Error(`${s.file}: sha256 differs from manifest`);
+    try { validateShot(buf, { width: s.width, height: s.height }); } catch (e) { throw new Error(`${s.file}: ${e.message}`); }
   }
   return m;
 }
@@ -42,7 +80,8 @@ export function checkManifest(dir) {
 async function main() {
   const [dir = ".appstore", flag] = process.argv.slice(2);
   const apply = flag === "--apply";
-  const m = checkManifest(dir);
+  const m = checkManifest(dir);          // every check, before App Store Connect is asked anything
+  console.log(`${m.screens.length} screenshots, native app at ${m.bundle.commit.slice(0, 8)} — all ${m.displayType}-ready`);
   const token = ascToken({ keyId: process.env.ASC_KEY_ID, issuerId: process.env.ASC_ISSUER_ID, pem: process.env.ASC_KEY_P8 });
   const call = async (method, path, body) => {
     const r = await fetch(path.startsWith("http") ? path : API + path, {
