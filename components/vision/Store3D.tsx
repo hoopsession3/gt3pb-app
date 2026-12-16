@@ -11,7 +11,7 @@ import { kindOf, type Layout } from "@/lib/vision";
 // deliberate angle shouldn't be lost to a switch. Never written to storage; a room never opened in 3D starts at its corner.
 const KEPT = new Map<string, Camera>();
 
-export default function Store3D({ layout, selected, onPick, spin = false, focus, figures, heat, label, keep, inset = 0, tools = false }: {
+export default function Store3D({ layout, selected, onPick, spin = false, focus, figures, heat, label, keep, inset = 0, tools = false, view = null }: {
   layout: Pick<Layout, "width_in" | "depth_in" | "ceiling_in" | "items">;
   selected?: string | null;
   onPick?: (id: string | null) => void;
@@ -28,6 +28,8 @@ export default function Store3D({ layout, selected, onPick, spin = false, focus,
   inset?: number;
   /** The studio's own Fit room and Focus selection buttons (IMS4b); the presenter has none. */
   tools?: boolean;
+  /** A saved view (the Design Studio's camera positions): the camera swings to it. Inches; z is the height. */
+  view?: { eye: { x_in: number; y_in: number; z_in: number }; target: { x_in: number; y_in: number; z_in: number } } | null;
 }) {
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const cam = useRef<Camera>(keep && KEPT.has(keep) ? { ...KEPT.get(keep)! } : homeCamera(layout));
@@ -61,6 +63,16 @@ export default function Store3D({ layout, selected, onPick, spin = false, focus,
     goal.current = { yaw, pitch: 0.55, dist: (Math.max(260, Math.max(it.w_in, it.d_in, it.h_in) * 4)) * (1.2 / Math.min(1, aspect)), target: [it.x_in, Math.min(it.h_in, 60) / 2, it.y_in], fov: 0.9 };
     dirty.current = true;
   }, [focus, layout.items]);
+
+  // A saved view, by its value (a new object with the same numbers is the same view): eye and target to yaw, pitch, distance.
+  const viewKey = view ? JSON.stringify([view.eye.x_in, view.eye.y_in, view.eye.z_in, view.target.x_in, view.target.y_in, view.target.z_in]) : "";
+  useEffect(() => {
+    if (!viewKey) return;
+    const [ex, ey, ez, tx, ty, tz] = JSON.parse(viewKey) as number[];
+    const dx = ex - tx, dy = ez - tz, dz = ey - ty, dist = Math.max(60, Math.hypot(dx, dy, dz));
+    goal.current = { yaw: Math.atan2(dx, dz), pitch: Math.asin(Math.max(-1, Math.min(1, dy / dist))), dist, target: [tx, tz, ty], fov: 0.9 };
+    touched.current = true; dirty.current = true;
+  }, [viewKey]);
 
   useEffect(() => {
     const el = canvas.current;
