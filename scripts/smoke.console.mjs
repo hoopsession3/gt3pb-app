@@ -120,6 +120,8 @@ const VISITS = [
   { key: "vision-store-add", path: "/vision", ready: ".vz-board", clicks: ["The store", "Add a fixture"], drawn: ".vz-library .vz-lib-row", long: false },
   { key: "vision-links", path: "/vision", ready: ".vz-board", clicks: ["Links"], drawn: ".vz-insp", long: false },
   { key: "vision-evaluate", path: "/vision", ready: ".vz-board", clicks: ["The store", "Evaluate"], drawn: "[aria-label=\"Evaluate — the most serious first\"]", long: false },
+  // The Design Studio (2026-12-16, owners and admins, under The store): opened, a design drawn (scripts/designstudio.walk.mjs walks it).
+  { key: "vision-design-studio", on: ["iphone-17", "ipad-13-side", "desktop"], path: "/vision", ready: ".vz-board", clicks: ["The store", "Open the design studio"], drawn: ".ds", long: false },
   // MEN1 — Menu & economics: the menu, a product's evidence and economics, and a location's assortment, on every phone.
   { key: "vision-menu", path: "/vision", ready: ".vz-board", clicks: ["Menu"], drawn: ".vz-menu-card", long: true },
   // IMS5b: the library — the list, and a row opened (its status, judgement, cost with its basis, record).
@@ -194,6 +196,9 @@ const session = () => ({ access_token: token, refresh_token: "fixture-refresh", 
 let seedNotes = [];
 const fb = await startFakebase({ port: DB_PORT, user: { id: OWNER.id, email: OWNER.email, object: userObject, session }, seed: async (db) => {
   seedNotes = await seedConsoleWorld(db);
+  // Supabase's own grant, as production has it (the db tests add it too): the API roles read auth.uid() in column
+  // defaults and invoker guards (0456, 0478, 0481) — without it a write that stamps its author is refused here only.
+  await db.exec(`grant usage on schema auth to anon, authenticated`);
   // CONSOLE_ITEMS=<n> (S1.1b, the studio's performance budget): the first room filled to n things — two-tops in rows,
   // 3 ft apart — to measure picking, dragging and panning with 20, 50 and 100 things in a room.
   const want = Number(process.env.CONSOLE_ITEMS || 0);
