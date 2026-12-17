@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { localToday } from "@/lib/dates";
+import { eventIsLiveNow, eventLiveState } from "@/lib/eventLive";
 import { setEventLive } from "@/lib/wrap";
 import { useAsyncData } from "@/lib/useAsyncData";
 import { useRealtimeTable } from "@/lib/realtime";
@@ -48,7 +49,7 @@ import { failureWords } from "@/lib/failureWords";
 // through a PostgREST error object — which is not a throw — so the error branch it had was
 // unreachable and a failure rendered as the silence that means "nothing on today".
 
-type Op = { id: string; title: string | null; day_label: string | null; is_live: boolean | null; stage: string | null; dress_code: string | null; crew_brief: string | null };
+type Op = { id: string; title: string | null; day: string | null; plan_days: number | null; start_time: string | null; day_label: string | null; is_live: boolean | null; stage: string | null; dress_code: string | null; crew_brief: string | null };
 type Data = { ops: Op[]; dayLabel: string };
 
 export default function DayHeadline({ canGoLive }: { canGoLive: boolean }) {
@@ -62,7 +63,7 @@ export default function DayHeadline({ canGoLive }: { canGoLive: boolean }) {
     const dayLabel = new Date(`${localToday()}T12:00:00`).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
     if (!supabase) return { ops: [], dayLabel };
     const sb = supabase;
-    const ev = await sb.from("events").select("id, title, day_label, is_live, stage").eq("day", localToday()).is("archived_at", null).order("title");
+    const ev = await sb.from("events").select("id, title, day, plan_days, start_time, day_label, is_live, stage").eq("day", localToday()).is("archived_at", null).order("title");
     if (ev.error) throw new Error(ev.error.message);
     const evs = (ev.data ?? []) as Omit<Op, "dress_code" | "crew_brief">[];
     let briefs = new Map<string, { dress_code: string | null; crew_brief: string | null }>();
@@ -105,11 +106,11 @@ export default function DayHeadline({ canGoLive }: { canGoLive: boolean }) {
         const name = op.title || op.day_label || "Event";
         const done = op.stage === "done";
         return (
-          <div key={op.id} className={`dayhead-op${op.is_live ? " live" : ""}`}>
+          <div key={op.id} className={`dayhead-op${eventIsLiveNow(op) ? " live" : ""}`}>
             {/* The whole card is the button. The brief is spans, not divs, so it can sit inside one. */}
             <button type="button" className="dayhead-op-go" onClick={() => openRecord("event", op.id)}>
               <span className="dayhead-op-t">
-                <span className="dayhead-k">{op.is_live ? "LIVE now" : done ? "Today's op · wrapped" : "Today's op"} · {d.dayLabel}</span>
+                <span className="dayhead-k">{eventIsLiveNow(op) ? "Live now" : done ? "Today's op · wrapped" : "Today's op"} · {d.dayLabel}</span>
                 <b>{name}</b>
                 {(op.dress_code?.trim() || op.crew_brief?.trim()) && (
                   <span className="myday-brief">
@@ -121,7 +122,7 @@ export default function DayHeadline({ canGoLive }: { canGoLive: boolean }) {
               <span className="ev-chev" aria-hidden="true">›</span>
             </button>
             {/* The day's one switch is the screen's one primary (2026-10-09, One home): it was an outline. */}
-            {canGoLive && !op.is_live && !done && (
+            {canGoLive && eventLiveState(op) === "off" && !done && (
               <div className="str-drift-b">
                 <Button kind="primary" compact onClick={() => makeLive(op.id)} disabled={arming === op.id}>{arming === op.id ? "…" : "Make it live"}</Button>
               </div>
