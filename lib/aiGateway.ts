@@ -29,8 +29,10 @@
 // lib/vercelOidc's platformOidcToken(), which reads the platform's request context (or the function's VERCEL_OIDC_TOKEN)
 // and returns a token only when its claims bind to this team, project, environment and deployment. Whatever source is
 // used (a test's getter included), credential() re-checks the binding: there is no unchecked fallback. This file imports
-// no package, keeps no token and never reads a request header for one. AI_GATEWAY_API_KEY, if set, overrides for chatJson only; the status read never uses it (it reports
-// on workload identity). This file never logs, returns or throws a token.
+// no package, keeps no token and never reads a request header for one. AI_GATEWAY_API_KEY, when it is in the env a call
+// is given (or, with none given, in the process), overrides the OIDC token for chatJson AND imageEdit alike; the image-edit
+// route hands imageEdit an env without it (only the spend switch and platform facts), and the status read never uses it
+// (it reports on workload identity). This file never logs, returns or throws a token.
 
 import { errorMessage } from "./errorMessage";
 import { bindingProblem, platformOidcToken } from "./vercelOidc";
@@ -45,7 +47,15 @@ export type TextModel = { kind: "text"; inCentsPerMTok: number; outCentsPerMTok:
  *  bounded by the most input and output tokens one edit can use at the size and quality this file asks for. */
 export type ImageModel = { kind: "image"; centsPerImage: number; zdr: boolean;
   /** Set for models the image-edit path may call: how the call is priced and what it is asked for. */
-  edit?: { priced: "flat" } | { priced: "tokens"; inCentsPerMTok: number; outCentsPerMTok: number; maxInTokens: number; maxOutTokens: number } };
+  edit?: { priced: "flat" } | {
+    priced: "tokens";
+    /** Text input, image input (input_tokens_details.image_tokens) and output, in cents per million tokens. */
+    inCentsPerMTok: number; imageInCentsPerMTok: number; outCentsPerMTok: number;
+    /** What one call reserves — and is recorded at, at most: the per-call cap. A token-priced edit has no hard ceiling of
+     *  its own (the provider decides the tokens), so its hold is the cap, and a report above it is flagged, not counted. */
+    reserveCents: number } };
+/** No single image edit may hold — or be recorded at — more than this (app/api/ai-gateway/image-edit uses the same). */
+export const IMAGE_EDIT_PER_CALL_CAP_CENTS = 50;
 export type ModelInfo = TextModel | ImageModel;
 export const MODELS: Readonly<Record<string, ModelInfo>> = {
   "anthropic/claude-sonnet-5": { kind: "text", inCentsPerMTok: 375, outCentsPerMTok: 1500, maxOutputTokens: 4096, zdr: true },
@@ -55,8 +65,10 @@ export const MODELS: Readonly<Record<string, ModelInfo>> = {
   // has a zero-data-retention route, so a source picture goes to the provider — only concept pictures are sent, never a
   // partner's photo; see app/api/ai-gateway/image-edit). gpt-image-2: $5 / M input, $30 / M output tokens; at medium
   // quality and 1024 px an edit is bounded by 10k input (instruction + source picture) and 8k output tokens = 29 cents.
-  // flux-kontext-pro: $0.04 an image, flat.
-  "openai/gpt-image-2": { kind: "image", centsPerImage: 29, zdr: false, edit: { priced: "tokens", inCentsPerMTok: 500, outCentsPerMTok: 3000, maxInTokens: 10_000, maxOutTokens: 8_000 } },
+  // flux-kontext-pro: $0.04 an image, flat. gpt-image-2 reserves the per-call cap (50¢), since its tokens are the
+  // provider's to decide; image-input tokens are priced at $10 / M (the catalog lists no separate rate: gpt-image-1's,
+  // the dearer reading — OWNER SIGN-OFF on these prices before spend is switched on).
+  "openai/gpt-image-2": { kind: "image", centsPerImage: 50, zdr: false, edit: { priced: "tokens", inCentsPerMTok: 500, imageInCentsPerMTok: 1000, outCentsPerMTok: 3000, reserveCents: 50 } },
   "bfl/flux-kontext-pro": { kind: "image", centsPerImage: 4, zdr: false, edit: { priced: "flat" } },
 };
 
@@ -279,7 +291,7 @@ export type ImageRequest = { model: string; tags: Omit<Tags, "model" | "operatio
 export function imageEditWorstCaseCents(m: ImageModel): number {
   if (!m.edit) return NaN;
   if (m.edit.priced === "flat") return m.centsPerImage;
-  return (m.edit.maxInTokens * m.edit.inCentsPerMTok + m.edit.maxOutTokens * m.edit.outCentsPerMTok) / 1e6;
+  return Math.min(m.edit.reserveCents, IMAGE_EDIT_PER_CALL_CAP_CENTS);
 }
 export const IMAGE_EDIT_MODELS = Object.freeze(Object.keys(MODELS).filter((k) => MODELS[k].kind === "image" && !!(MODELS[k] as ImageModel).edit));
 export const MAX_INSTRUCTION_CHARS = 1000;
@@ -288,7 +300,8 @@ export type ImageEditRequest = { model: string; tags: Omit<Tags, "model" | "oper
 export type ImageEditResult = {
   /** The edited picture as a data: URL (as the gateway returned it; the route checks its kind and size before keeping it). */
   dataUrl: string; tags: Tags; reservationId: string; worstCaseCents: number; actualCents: number;
-  /** The provider reported more than was held: kept as charged, and said (the route raises an alert). */
+  /** What the provider reported; above the hold it is flagged (overReserved, the route alerts) but recorded at the hold. */
+  reportedCents: number;
   overReserved: boolean;
 };
 
@@ -333,7 +346,8 @@ export async function imageEdit(req: ImageEditRequest, d: Deps): Promise<ImageEd
     const timedOut = (e as Error)?.name === "TimeoutError" || (e as Error)?.name === "AbortError";
     throw new GatewayError(timedOut ? "timeout" : "network", timedOut ? "The gateway didn't answer in time; the worst case was counted." : "The gateway could not be reached; the worst case was counted.");
   }
-  if (res.status >= 500) {
+  // A 5xx — or a 408, the gateway's own "it took too long" — may have made, and charged for, the picture we never got.
+  if (res.status >= 500 || res.status === 408) {
     await d.reserver.settle(id, worst);
     throw new GatewayError("http", `The gateway failed (${res.status}); the worst case was counted.`, res.status);
   }
@@ -343,20 +357,29 @@ export async function imageEdit(req: ImageEditRequest, d: Deps): Promise<ImageEd
     try { type = String(((await res.json()) as { type?: string; error?: { type?: string } })?.type ?? ""); } catch { /* no body */ }
     throw new GatewayError(type || "http", `The gateway refused the edit (${res.status}${type ? `, ${type}` : ""}).`, res.status);
   }
-  let json: { data?: { b64_json?: string }[]; usage?: { input_tokens?: number; output_tokens?: number } } | null = null;
+  let json: { data?: { b64_json?: string }[]; usage?: { input_tokens?: number; output_tokens?: number; input_tokens_details?: { text_tokens?: number; image_tokens?: number } } } | null = null;
   try { json = await res.json(); } catch { json = null; }
-  let actual = worst;
+  // What the provider reported. Image-input tokens are priced as images (input_tokens_details.image_tokens); with no split
+  // given, every input token is priced at the dearer image rate. No usable usage → the worst case.
+  let reported = worst;
   if (info.edit.priced === "tokens") {
-    const inT = num(json?.usage?.input_tokens), outT = num(json?.usage?.output_tokens);
-    if (inT != null && outT != null) actual = (inT * info.edit.inCentsPerMTok + outT * info.edit.outCentsPerMTok) / 1e6;
+    const u = json?.usage;
+    const inT = num(u?.input_tokens), outT = num(u?.output_tokens);
+    if (inT != null && outT != null) {
+      const imgT = num(u?.input_tokens_details?.image_tokens), txtT = num(u?.input_tokens_details?.text_tokens);
+      const [img, txt] = imgT != null && txtT != null && imgT + txtT <= inT ? [inT - txtT, txtT] : [inT, 0];
+      reported = (txt * info.edit.inCentsPerMTok + img * info.edit.imageInCentsPerMTok + outT * info.edit.outCentsPerMTok) / 1e6;
+    }
   }
-  await d.reserver.settle(id, actual);                             // answered: paid for, whatever came back
+  // Recorded at most at the hold (the per-call cap): a report above it is flagged — the route alerts — never counted past it.
+  const actual = Math.min(reported, worst);
+  await d.reserver.settle(id, reported);                           // answered: paid for; the ledger records least(reported, hold)
   const b64 = json?.data?.[0]?.b64_json;
   if (typeof b64 !== "string" || !/^[A-Za-z0-9+/=]+$/.test(b64)) throw new SchemaError("The gateway answered without a picture (it was still counted).");
   const head = Buffer.from(b64.slice(0, 24), "base64");
   const mime = head[0] === 0xff && head[1] === 0xd8 ? "jpeg" : head[0] === 0x89 && head[1] === 0x50 ? "png" : head.subarray(0, 4).toString("latin1") === "RIFF" && head.subarray(8, 12).toString("latin1") === "WEBP" ? "webp" : "";
   if (!mime) throw new SchemaError("The gateway's picture isn't a JPEG, PNG or WebP (it was still counted).");
-  return { dataUrl: `data:image/${mime};base64,${b64}`, tags: p.tags, reservationId: id, worstCaseCents: worst, actualCents: actual, overReserved: actual > worst };
+  return { dataUrl: `data:image/${mime};base64,${b64}`, tags: p.tags, reservationId: id, worstCaseCents: worst, actualCents: actual, reportedCents: reported, overReserved: reported > worst };
 }
 /** Generating from nothing isn't wired: the same guard path, and the hold is dropped before anything is sent. */
 export async function imageGenerate(req: ImageRequest, d: Deps): Promise<never> {
