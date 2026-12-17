@@ -114,13 +114,13 @@ export default function OperatingRhythm({ isAdmin, onOpenNotes }: { isAdmin: boo
         <div className="rhythm-pulse">{p.atRisk > 0 && <span className="rhythm-risk">🔴 {p.atRisk} goal{p.atRisk === 1 ? "" : "s"} at risk</span>}{p.quiet > 0 && <span className="rhythm-quiet">💤 {p.quiet} quiet a week+</span>}<button type="button" className="rhythm-pulse-go" onClick={() => { setSection("command"); scrollToAnchor("goals"); }}>Check in on them ›</button></div>
       )}
       <div className="rhythm-cards">
-        <div className="rhythm-card">
+        <div className="rhythm-card" data-region="Weekly Operating Review">
           <div className="rhythm-k">Weekly Operating Review</div>
           <p className="rhythm-sub">The week that was — revenue, goals moved or stalled, events run, incidents, decisions — plus the week ahead. Retro: keep · change · start.</p>
           {p?.review && <button type="button" className="rhythm-last" onClick={() => openNote(p.review?.id)}>{latestLine(p.review, today)} <Icon name="arrowRight" /></button>}
           {isAdmin && <button type="button" className="btn-pri mt-auto" onClick={() => assemble("review")} disabled={busy !== null}>{busy === "review" ? "Assembling…" : <><Icon name="sparkles" /> Assemble this week&rsquo;s review</>}</button>}
         </div>
-        <div className="rhythm-card">
+        <div className="rhythm-card" data-region="Strategy Session">
           <div className="rhythm-k">Strategy Session</div>
           <p className="rhythm-sub">The agenda nobody has to remember: open threads, goals needing a call, plays on the table, program hygiene, aging blockers. Close every call with ⚖ Log a decision.</p>
           {p?.strategy && <button type="button" className="rhythm-last" onClick={() => openNote(p.strategy?.id)}>{latestLine(p.strategy, today)} <Icon name="arrowRight" /></button>}
