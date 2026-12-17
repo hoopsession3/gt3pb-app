@@ -26,8 +26,13 @@ export const NO_OPPORTUNITY = "none";
 export type EditInput = { system: string; user: string; schema: JsonSchema };
 export type EditOutput = { ops?: unknown; note?: unknown };
 /** A concept picture asked for a revision: the hash it is OF, the view, the references it may use (by id), and words. */
-export type ConceptInput = { revisionHash: string; camera: string | null; sourceRefs: string[]; prompt: string };
-export type ConceptOutput = { dataUrl: string; model: string; promptHash: string };
+export type ConceptInput = { revisionHash: string; camera: string | null; sourceRefs: string[]; prompt: string;
+  /** An EDIT of a stored concept picture (app/api/ai-gateway/image-edit, gw-images): its bytes and the allow-listed model.
+   *  Without them a concept picture is refused (generating from nothing isn't wired). */
+  sourceDataUrl?: string; model?: string };
+export type ConceptOutput = { dataUrl: string; model: string; promptHash: string;
+  /** What was held for it, and whether the provider reported more (kept as charged; the route raises an alert). */
+  worstCaseCents?: number; reportedCents?: number; overReserved?: boolean };
 export type InputOf<C extends Capability> = C extends "design_edit" ? EditInput : ConceptInput;
 export type OutputOf<C extends Capability> = C extends "design_edit" ? EditOutput : ConceptOutput;
 export type InferenceRequest<C extends Capability = Capability> = { capability: C; tags: InferenceTags; input: InputOf<C> };

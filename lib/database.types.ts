@@ -536,6 +536,103 @@ export type Database = {
           },
         ]
       }
+      ai_spend_caps: {
+        Row: {
+          tenant_id: string
+          scope: string
+          cap_cents: number
+          note: string | null
+          set_at: string
+        }
+        Insert: {
+          tenant_id?: string
+          scope: string
+          cap_cents: number
+          note?: string | null
+          set_at?: string
+        }
+        Update: {
+          tenant_id?: string
+          scope?: string
+          cap_cents?: number
+          note?: string | null
+          set_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_spend_caps_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_spend_reservations: {
+        Row: {
+          id: string
+          tenant_id: string
+          status: string
+          reserved_cents: number
+          actual_cents: number | null
+          reported_cents: number | null
+          over_reserved: boolean | null
+          entity: string
+          opportunity: string
+          capability: string
+          model: string
+          operation: string
+          reason: string | null
+          created_by: string | null
+          created_at: string
+          closed_at: string | null
+        }
+        Insert: {
+          id?: string
+          tenant_id?: string
+          status?: string
+          reserved_cents: number
+          actual_cents?: number | null
+          reported_cents?: number | null
+          over_reserved?: never
+          entity: string
+          opportunity: string
+          capability: string
+          model: string
+          operation: string
+          reason?: string | null
+          created_by?: string | null
+          created_at?: string
+          closed_at?: string | null
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          status?: string
+          reserved_cents?: number
+          actual_cents?: number | null
+          reported_cents?: number | null
+          over_reserved?: never
+          entity?: string
+          opportunity?: string
+          capability?: string
+          model?: string
+          operation?: string
+          reason?: string | null
+          created_by?: string | null
+          created_at?: string
+          closed_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_spend_reservations_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ai_usage: {
         Row: {
           id: string
@@ -12837,6 +12934,86 @@ export type Database = {
           },
         ]
       }
+      vision_plan_image_drafts: {
+        Row: {
+          id: string
+          tenant_id: string
+          plan_id: string
+          source_image_id: string | null
+          kind: string
+          provenance: string
+          label: string
+          data_url: string
+          model: string
+          prompt_sha256: string
+          source_sha256: string | null
+          reservation_id: string
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id?: string
+          plan_id: string
+          source_image_id?: string | null
+          kind?: string
+          provenance?: string
+          label: string
+          data_url: string
+          model: string
+          prompt_sha256: string
+          source_sha256?: string | null
+          reservation_id: string
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          plan_id?: string
+          source_image_id?: string | null
+          kind?: string
+          provenance?: string
+          label?: string
+          data_url?: string
+          model?: string
+          prompt_sha256?: string
+          source_sha256?: string | null
+          reservation_id?: string
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vision_plan_image_drafts_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "vision_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vision_plan_image_drafts_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "ai_spend_reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vision_plan_image_drafts_source_image_id_fkey"
+            columns: ["source_image_id"]
+            isOneToOne: false
+            referencedRelation: "vision_plan_images"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vision_plan_image_drafts_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       vision_plan_images: {
         Row: {
           id: string
@@ -14672,6 +14849,18 @@ export type Database = {
         { Args: { p_opportunity: string | null; p_to: string | null; p_note?: string | null }; Returns: Database["public"]["Tables"]["proposals"]["Row"] }
       agreement_digest:
         { Args: { p: Database["public"]["Tables"]["operator_agreements"]["Row"] | null }; Returns: string }
+      ai_gateway_watchdog:
+        { Args: Record<PropertyKey, never>; Returns: undefined }
+      ai_spend_release:
+        { Args: { p_tenant: string | null; p_id: string | null; p_reason: string | null }; Returns: undefined }
+      ai_spend_reserve:
+        { Args: { p_tenant: string | null; p_worst_cents: number | null; p_entity: string | null; p_opportunity: string | null; p_capability: string | null; p_model: string | null; p_operation: string | null; p_by: string | null }; Returns: string }
+      ai_spend_settle:
+        { Args: { p_tenant: string | null; p_id: string | null; p_actual_cents: number | null }; Returns: boolean }
+      ai_spend_sweep:
+        { Args: Record<PropertyKey, never>; Returns: number }
+      ai_spend_tag_ok:
+        { Args: { t: string | null }; Returns: boolean }
       alert_autoexpire:
         { Args: Record<PropertyKey, never>; Returns: undefined }
       alert_claimants:

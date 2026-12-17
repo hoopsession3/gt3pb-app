@@ -101,6 +101,7 @@ const CrewStart = dynamic(() => import("@/components/CrewStart"), { loading: () 
 // An owner's or admin's two-step code (R28, 0433) — loaded only when one is owed.
 const TwoStepPrompt = dynamic(() => import("@/components/TwoStepPrompt"), { loading: () => <PourFill label="Loading…" /> });
 const AiSpend = dynamic(() => import("@/components/AiSpend"), { loading: () => <PourFill label="Loading…" /> });
+const AiConnection = dynamic(() => import("@/components/AiConnection"), { loading: () => <PourFill label="Loading…" /> });
 const BroadcastEditor = dynamic(() => import("@/components/BroadcastEditor"), { loading: () => <PourFill label="Loading…" /> });
 const MaintenanceLog = dynamic(() => import("@/components/MaintenanceLog"), { loading: () => <PourFill label="Loading…" /> });
 const OpsPlan = dynamic(() => import("@/components/OpsPlan"), { loading: () => <PourFill label="Loading…" /> });
@@ -5396,6 +5397,7 @@ function SettingsHome({ userId, isAdmin, isOwner }: { userId: string | null; isA
             {isOwner && <SetPart id="set-train"><AiTraining /></SetPart>}
             <SetPart label="Copilots"><CopilotDirectory /></SetPart>
             <SetPart id="set-spend" label="What they cost"><AiSpend /></SetPart>
+            <SetPart id="set-aiconn" label="AI connection"><AiConnection /></SetPart>
           </Panel>
         )}
         {/* The words guests read and the splash. An event manager keeps the brand kit in Brand ›

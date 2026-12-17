@@ -10,6 +10,11 @@
       "file": "0481_design_studio.sql",
       "until": "the Design Studio is reviewed and released (its PR merged), the 0478 pictures are applied in production, and an owner approves applying it; nothing outside the studio reads these tables",
       "since": "2026-12-16"
+    },
+    {
+      "file": "0483_ai_spend_is_held_before_it_is_spent.sql",
+      "until": "the owner authorises the paid image-editing evaluation ($5 total, $1 for gvl-correction), 0478 is applied in production, and the image-edit route is merged; then apply it, set AI_SPEND_PAUSED=false only for the evaluation window, and set it back",
+      "since": "2026-12-16"
     }
   ]
 }
