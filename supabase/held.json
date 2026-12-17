@@ -5,6 +5,11 @@
       "file": "0474_a_customer_book_is_the_owners_and_a_wrong_link_is_counted.sql",
       "until": "the review-branch app (lib/visionRead { live: false }, ShopOrderRecord's owner/admin customer link, customers_total on Goals) is live and checked in production, and supabase/checks/ims8_0474_prepaste.sql says t on every row",
       "since": "2026-11-03"
+    },
+    {
+      "file": "0483_ai_spend_is_held_before_it_is_spent.sql",
+      "until": "the owner authorises the paid image-editing evaluation ($5 total, $1 for gvl-correction), 0478 is applied in production, and the image-edit route is merged; then apply it, set AI_SPEND_PAUSED=false only for the evaluation window, and set it back",
+      "since": "2026-12-16"
     }
   ]
 }
