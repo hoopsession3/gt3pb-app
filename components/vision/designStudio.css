@@ -49,6 +49,9 @@
 .ds-insp,.ds-light{display:flex;flex-direction:column;gap:8px;padding-top:6px;border-top:1px solid var(--line)}
 .ds-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .ds-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+/* a row's quiet buttons: the kit's tertiary button reaches 10px past its box for the finger, so wrapped rows keep 22px apart */
+.ds-acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:22px 16px;padding:10px 4px 0}
+.ds-acts.start{justify-content:flex-start}
 .ds-row{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
 .ds-mono{font-family:var(--mono);font-size:13px}
 .ds-thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
