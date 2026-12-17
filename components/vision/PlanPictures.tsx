@@ -9,8 +9,7 @@ import { supabase } from "@/lib/supabase";
 import { IMAGE_KIND_WORD, type PlanImage } from "@/lib/visionPlans";
 import { failureOr } from "@/lib/failureWords";
 
-// arrives-with: 0478 — until it is applied the read says "Pictures arrive with database change 0478." and an add or remove fails in
-// plain words; the panel is an owner's, inside a plan's editor, and nothing else depends on it.
+// 0478 is applied in production (the live ledger, 2026-12-16), so the "arrives with 0478" path went: a failed read says so.
 const TOO_BIG = "That picture is too large even when shrunk — try a smaller one.";
 
 const LABEL: Record<PlanImage["kind"], string> = {
@@ -43,7 +42,7 @@ export default function PlanPictures({ planId }: { planId: string }) {
   const read = useCallback(async (): Promise<{ rows: (PlanImage & { sort: number })[]; note: string | null }> => {
     if (!supabase) return { rows: [], note: "Pictures can't be reached right now." };
     const { data, error } = await supabase.from("vision_plan_images").select("id, kind, caption, label, data_url, sort").eq("plan_id", planId).order("sort").order("created_at");
-    if (error) return { rows: [], note: /vision_plan_images|does not exist|schema cache/i.test(error.message) ? "Pictures arrive with database change 0478." : failureOr(error, "Pictures couldn't be loaded just now.") };
+    if (error) return { rows: [], note: failureOr(error, "Pictures couldn't be loaded just now.") };
     return { rows: (data ?? []).map((r) => ({ id: String(r.id), kind: r.kind as PlanImage["kind"], caption: r.caption, label: r.label, src: r.data_url, sort: r.sort })), note: null };
   }, [planId]);
   const state = useAsyncData(read, [read]);
