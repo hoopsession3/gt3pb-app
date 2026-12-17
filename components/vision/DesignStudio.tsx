@@ -290,7 +290,7 @@ function Editor({ design, data, headDoc, plans, reload, onOpen }: { design: S.De
                           {!r.ok && <span className="k-tag warn">Doesn&apos;t match its fingerprint</span>}
                         </div>
                       </div>
-                      <div className="flex flex-wrap gap-1 justify-end">
+                      <div className="ds-acts">
                         {r.hash !== design.head_hash && <button type="button" className="btn-ter btn-sm" disabled={busy || !r.ok} onClick={() => void restore(r.hash)}>Restore</button>}
                         <button type="button" className="btn-ter btn-sm" disabled={busy || !r.ok} onClick={() => void duplicate(r.body)}>Duplicate</button>
                       </div>
@@ -514,7 +514,7 @@ function References({ design, data, doc, run, reload, onError }: { design: S.Des
             {/* eslint-disable-next-line @next/next/no-img-element -- the reference as stored (data: URL) */}
             <img src={r.data_url} alt={r.label} />
             <figcaption className="vz-card-s"><span className={`k-tag ${r.provenance === "actual" ? "ok" : r.provenance === "measured" ? "blue" : "gold"}`} title={PROVENANCE_WORD[r.provenance]}>{PROVENANCE_SHORT[r.provenance]}</span> {ROLE_WORD[r.role]} · {r.label}</figcaption>
-            <div className="flex gap-1">
+            <div className="ds-acts start">
               {attached.has(r.id)
                 ? <button type="button" className="btn-ter btn-sm" onClick={() => run([{ op: "detachRef", id: r.id }])}>Detach</button>
                 : <button type="button" className="btn-ter btn-sm" onClick={() => run([{ op: "attachRef", ref: { id: r.id, role: r.role, provenance: r.provenance, label: r.label.slice(0, 80) } }])}>Attach</button>}
