@@ -145,7 +145,11 @@ export const MEASURE = `(() => {
       const cutX = !/(auto|scroll)/.test(cs.overflowX) || (b.left >= c.left && b.right <= c.right);
       const cutY = !/(auto|scroll)/.test(cs.overflowY) || (b.top >= c.top && b.bottom <= c.bottom);
       if (cutX) { x0 = Math.min(b.left, Math.max(x0, c.left)); x1 = Math.max(b.right, Math.min(x1, c.right)); }
-      if (cutY) { y0 = Math.min(b.top, Math.max(y0, c.top)); y1 = Math.max(b.bottom, Math.min(y1, c.bottom)); }
+      // …and a target at the scroller's edge while it can still scroll past it is one you scroll to (2026-12-17, the
+      // DUO review's every-screen pass: /texts drew its Terms 4px above the tab bar on load, its reach cut there, though
+      // the page scrolls on): its reach is cut at an edge only when the scroller is at its end on that side.
+      const scrollsY = /(auto|scroll)/.test(cs.overflowY), moreBelow = scrollsY && p.scrollTop + p.clientHeight < p.scrollHeight - 1, moreAbove = scrollsY && p.scrollTop > 0;
+      if (cutY) { y0 = moreAbove ? y0 : Math.min(b.top, Math.max(y0, c.top)); y1 = moreBelow ? y1 : Math.max(b.bottom, Math.min(y1, c.bottom)); }
     }
     return { left: x0, top: y0, right: x1, bottom: y1, width: x1 - x0, height: y1 - y0 };
   };
