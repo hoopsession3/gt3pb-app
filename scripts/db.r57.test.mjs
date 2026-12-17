@@ -51,7 +51,10 @@ ok("an owner can", Array.isArray(ownerSet) && ownerSet.length === 1, ownerSet);
 ok("…and an admin still turns the link off, as before", Array.isArray(await as(ADMIN, `update public.vision_shares set label = 'Investors, Oct' where id = $1 returning id`, [link.id])));
 const v1 = await door(link.token);
 const g = v1.plans.find((p) => p.id === gym), c = v1.plans.find((p) => p.id === cafe);
-ok("the chosen plan shows its approved baseline — 120, not the working 200", g.money?.baseline?.scenarios?.base?.ordersPerDay === 120 && !JSON.stringify(g).includes("200"), g.money);
+// The working 200 must not appear anywhere in what the link shows — read as a number, wherever it sits. (A bare substring
+// test on the JSON also matched digits inside the plan's UUIDs and the timestamps' fractions, so it failed by chance.)
+const numbersIn = (v) => (v && typeof v === "object" ? Object.values(v).flatMap(numbersIn) : typeof v === "number" ? [v] : []);
+ok("the chosen plan shows its approved baseline — 120, not the working 200", g.money?.baseline?.scenarios?.base?.ordersPerDay === 120 && !numbersIn(g).includes(200), g.money);
 ok("…and its accepted research only", g.research?.length === 1 && g.research[0].claim === "Accepted claim.", g.research);
 ok("a chosen plan with no approved baseline shows none", c.money == null && c.research == null);
 await q(`update public.vision_shares set expires_at = now() - interval '1 minute' where id = $1`, [link.id]);
