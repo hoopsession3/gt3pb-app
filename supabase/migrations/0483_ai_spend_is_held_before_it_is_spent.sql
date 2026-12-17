@@ -9,12 +9,17 @@ set lock_timeout = '5s';
 --
 -- What it holds (one business's rows, 0480's rules: tenant_id stamped, the restrictive "tenant isolation" policy, no
 -- TRUNCATE/TRIGGER/REFERENCES for the API roles, definer functions that act only on the business they are told):
---   · ai_spend_caps         — the caps, per business: 'total' (the $5 = 500 cents) and 'opportunity:<tag>' sub-caps
---                             (gvl-correction = 100 cents). No 'total' row → nothing can be reserved (default deny).
+--   · ai_spend_caps         — the caps, per business: 'total' (the $5 = 500 cents) and one 'opportunity:<tag>' row per
+--                             APPROVED opportunity (gvl-correction = 100 cents, image-eval = 400 cents). No 'total' row, or
+--                             no row for the opportunity asked, → nothing can be reserved (default deny: the opportunity
+--                             list is an allow-list, so a variant like 'gvl-correction-2' or 'GVL-correction' can't slip
+--                             past its sub-cap; opportunity tags are lower-case by rule).
 --   · ai_spend_reservations — one row per paid call: held → settled (what it cost) or released (refused before it could
 --                             cost). Attributed: entity (the business), opportunity, capability, model, operation.
 --                             At most ONE held per business (a unique index — two requests at once: one dispatches).
---                             actual > reserved is kept and flagged (over_reserved), never hidden.
+--                             A call is recorded at most at what was reserved (the per-call cap): what the provider
+--                             REPORTED beyond that is kept in reported_cents and flagged (over_reserved), never hidden,
+--                             and never lets the caps be passed.
 --   · vision_plan_image_drafts — a concept picture an AI edited from a plan's picture: always a NEW row, provenance
 --                             'conceptual', linked to the source picture, the model, the prompt's SHA-256 and its
 --                             reservation. Nothing publishes it: vision_share_payload (0478) reads vision_plan_images
@@ -24,7 +29,8 @@ set lock_timeout = '5s';
 -- Functions (service_role only; each takes the business explicitly and acts on nothing else):
 --   ai_spend_reserve(tenant, worst_cents, entity, opportunity, capability, model, operation, by) → id, or refuses with
 --     PT409 (one already in flight), PT402 (a cap would be passed), PT403 (no cap set), PT422 (a bad amount or tag).
---   ai_spend_settle(tenant, id, actual_cents) → over_reserved;  ai_spend_release(tenant, id, reason).
+--   ai_spend_settle(tenant, id, actual_cents) → over_reserved (records least(actual, reserved); keeps the report);
+--   ai_spend_release(tenant, id, reason).
 --   ai_spend_sweep()   — a hold older than 15 minutes (its function died mid-call) is settled at its worst case: the
 --                        provider may have charged, so it is counted, never forgotten. Every 10 minutes ('ai-spend-sweep').
 --   ai_gateway_watchdog() — the automated identity check (app/api/ai-gateway/probe) stamps ops_heartbeat id 2 each run;
@@ -48,7 +54,7 @@ revoke all on function public.ai_spend_tag_ok(text) from public, anon, authentic
 
 create table if not exists public.ai_spend_caps (
   tenant_id  uuid not null references public.tenants(id) default '00000000-0000-0000-0000-000000000001',
-  scope      text not null check (scope = 'total' or (scope like 'opportunity:%' and public.ai_spend_tag_ok(substr(scope, 13)))),
+  scope      text not null check (scope = 'total' or scope ~ '^opportunity:[a-z0-9][a-z0-9-]{0,40}$'),
   cap_cents  numeric not null check (cap_cents >= 0 and cap_cents <= 10000),
   note       text check (length(note) <= 200),
   set_at     timestamptz not null default now(),
@@ -56,7 +62,8 @@ create table if not exists public.ai_spend_caps (
 );
 insert into public.ai_spend_caps (tenant_id, scope, cap_cents, note) values
   ('00000000-0000-0000-0000-000000000001', 'total', 500, 'the approved $5 evaluation of AI image editing'),
-  ('00000000-0000-0000-0000-000000000001', 'opportunity:gvl-correction', 100, 'at most $1 of it: correcting the GVL concept pictures')
+  ('00000000-0000-0000-0000-000000000001', 'opportunity:gvl-correction', 100, 'at most $1 of it: correcting the GVL concept pictures'),
+  ('00000000-0000-0000-0000-000000000001', 'opportunity:image-eval', 400, 'the rest: evaluating the image-editing models')
 on conflict (tenant_id, scope) do nothing;
 
 create table if not exists public.ai_spend_reservations (
@@ -64,10 +71,11 @@ create table if not exists public.ai_spend_reservations (
   tenant_id       uuid not null references public.tenants(id) default '00000000-0000-0000-0000-000000000001',
   status          text not null default 'held' check (status in ('held', 'settled', 'released')),
   reserved_cents  numeric not null check (reserved_cents > 0 and reserved_cents <= 500),
-  actual_cents    numeric check (actual_cents >= 0 and actual_cents <= 10000),
-  over_reserved   boolean generated always as (coalesce(actual_cents, 0) > reserved_cents) stored,
+  actual_cents    numeric check (actual_cents >= 0 and actual_cents <= reserved_cents),   -- counted: never above the hold
+  reported_cents  numeric check (reported_cents >= 0 and reported_cents <= 1000000),      -- what the provider reported
+  over_reserved   boolean generated always as (coalesce(reported_cents, 0) > reserved_cents) stored,
   entity          text not null check (public.ai_spend_tag_ok(entity)),
-  opportunity     text not null check (public.ai_spend_tag_ok(opportunity)),
+  opportunity     text not null check (opportunity ~ '^[a-z0-9][a-z0-9-]{0,40}$'),
   capability      text not null check (public.ai_spend_tag_ok(capability)),
   model           text not null check (public.ai_spend_tag_ok(model)),
   operation       text not null check (public.ai_spend_tag_ok(operation)),
@@ -181,7 +189,7 @@ begin
   if p_worst_cents is null or not (p_worst_cents > 0 and p_worst_cents <= 500) then
     raise exception 'ai_spend: the worst case must be above 0 and at most 500 cents' using errcode = 'PT422';
   end if;
-  if not (public.ai_spend_tag_ok(p_entity) and public.ai_spend_tag_ok(p_opportunity) and public.ai_spend_tag_ok(p_capability)
+  if not (public.ai_spend_tag_ok(p_entity) and coalesce(p_opportunity ~ '^[a-z0-9][a-z0-9-]{0,40}$', false) and public.ai_spend_tag_ok(p_capability)
           and public.ai_spend_tag_ok(p_model) and public.ai_spend_tag_ok(p_operation)) then
     raise exception 'ai_spend: every tag must be a short id' using errcode = 'PT422';
   end if;
@@ -198,14 +206,16 @@ begin
   if spent + p_worst_cents > cap then
     raise exception 'ai_spend_cap: the % cent cap would be passed (% spent or held, % asked)', cap, spent, p_worst_cents using errcode = 'PT402';
   end if;
+  -- the opportunity must be an approved one: its own cap row (an allow-list — no row, no spend)
   select cap_cents into opp_cap from public.ai_spend_caps where tenant_id = p_tenant and scope = 'opportunity:' || p_opportunity;
-  if opp_cap is not null then
+  if opp_cap is null then raise exception 'ai_spend_no_cap: % is not an approved opportunity (no cap row)', p_opportunity using errcode = 'PT403'; end if;
+  begin
     select coalesce(sum(case status when 'held' then reserved_cents when 'settled' then actual_cents else 0 end), 0) into opp_spent
       from public.ai_spend_reservations where tenant_id = p_tenant and opportunity = p_opportunity;
     if opp_spent + p_worst_cents > opp_cap then
       raise exception 'ai_spend_cap: the % cent cap for % would be passed (% spent or held, % asked)', opp_cap, p_opportunity, opp_spent, p_worst_cents using errcode = 'PT402';
     end if;
-  end if;
+  end;
   insert into public.ai_spend_reservations (tenant_id, reserved_cents, entity, opportunity, capability, model, operation, created_by)
     values (p_tenant, p_worst_cents, p_entity, p_opportunity, p_capability, p_model, p_operation, p_by) returning id into rid;
   return rid;
@@ -215,8 +225,10 @@ create or replace function public.ai_spend_settle(p_tenant uuid, p_id uuid, p_ac
 language plpgsql security definer set search_path = public as $$
 declare over boolean;
 begin
-  if p_actual_cents is null or p_actual_cents < 0 then raise exception 'ai_spend: a cost is 0 or more cents' using errcode = 'PT422'; end if;
-  update public.ai_spend_reservations set status = 'settled', actual_cents = least(p_actual_cents, 10000), closed_at = now()
+  if p_actual_cents is null or p_actual_cents < 0 or p_actual_cents = 'NaN'::numeric then raise exception 'ai_spend: a cost is 0 or more cents' using errcode = 'PT422'; end if;
+  -- counted at most at the hold (the per-call cap); what was reported is kept, and flags over_reserved when above it
+  update public.ai_spend_reservations set status = 'settled', actual_cents = least(p_actual_cents, reserved_cents),
+      reported_cents = least(p_actual_cents, 1000000), closed_at = now()
     where id = p_id and tenant_id = p_tenant and status = 'held' returning over_reserved into over;
   if not found then raise exception 'ai_spend: no open hold %', p_id using errcode = 'PT404'; end if;
   return over;
