@@ -82,7 +82,7 @@ begin
   end if;
   return null;
 end $$;
-revoke all on function public.image_header_dims(bytea) from public, anon;
+revoke all on function public.image_header_dims(bytea) from public, anon, authenticated;
 grant execute on function public.image_header_dims(bytea) to authenticated;
 
 create table if not exists public.design_documents (
@@ -138,6 +138,7 @@ create table if not exists public.design_references (
   check ((role = 'photo' and provenance in ('actual', 'conceptual')) or (role = 'floor_plan' and provenance in ('measured', 'conceptual')) or (role = 'reference' and provenance in ('conceptual', 'actual')))
 );
 create index if not exists design_references_by_doc on public.design_references (document_id, created_at);
+create index if not exists design_references_doc_fk on public.design_references (tenant_id, document_id);   -- the (tenant_id, document_id) foreign key's own index (R30)
 
 create table if not exists public.design_renders (
   id             uuid primary key default gen_random_uuid(),
@@ -313,6 +314,12 @@ drop trigger if exists design_approvals_guard on public.design_approvals;
 create trigger design_approvals_guard before insert or update or delete on public.design_approvals for each row execute function public.design_approvals_guard();
 
 -- ── access: owners and admins, one business; nothing signed out ───────────────────────────────────────────────────
+-- Row security on, said per table where the drift gate reads it (the loop below says it again; both are idempotent).
+alter table public.design_documents enable row level security;
+alter table public.design_revisions enable row level security;
+alter table public.design_references enable row level security;
+alter table public.design_renders enable row level security;
+alter table public.design_approvals enable row level security;
 do $$
 declare t text;
 begin
@@ -377,7 +384,7 @@ begin
   end loop;
   return img;
 end $$;
-revoke all on function public.design_publish(uuid, uuid, text, text) from public, anon;
+revoke all on function public.design_publish(uuid, uuid, text, text) from public, anon, authenticated;
 grant execute on function public.design_publish(uuid, uuid, text, text) to authenticated;
 
 select public.record_migration('0481_design_studio');
