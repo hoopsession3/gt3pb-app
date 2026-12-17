@@ -140,7 +140,10 @@ export default function StoreDesigner({ layouts, plans = [], initialId = null, c
       const r = stage.getBoundingClientRect();
       const top = sc ? r.top - sc.getBoundingClientRect().top + sc.scrollTop : r.top + window.scrollY;
       const room = sc ? sc.clientHeight - parseFloat(getComputedStyle(sc).paddingBottom || "0") : window.innerHeight;
-      const h = Math.round(Math.min(1400, Math.max(size === "phone" ? 320 : 440, room - top - 14)));
+      // The room the screen has left below what sits above the canvas, whatever that is (the vision's bar and tabs grew
+      // with DUO 47's spacing): a 440 floor on an iPad on its side pushed the canvas past the screen's foot (S1.1).
+      // 320 is the least a canvas is drawn at, on any screen; below that the page scrolls to it.
+      const h = Math.round(Math.min(1400, Math.max(320, room - top - 14)));
       stage.style.setProperty("--stage-h", `${h}px`);
     };
     measure();
