@@ -30,7 +30,7 @@ const as = async (uid, sql, p) => {
   await db.exec(`select set_config('request.jwt.claim.sub', '${uid}', false); set role authenticated;`);
   try { return (await db.query(sql, p)).rows; } catch (e) { return { error: e.message, code: e.code }; } finally { await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false);`); }
 };
-const reserve = (tenant, worst, opp = "evaluation") => q1(`select public.ai_spend_reserve($1, $2, $3, $4, 'concept_image_edit', 'bfl/flux-kontext-pro', 'image_edit', $5) id`, [tenant, worst, String(tenant), opp, OWNER]);
+const reserve = (tenant, worst, opp = "image-eval") => q1(`select public.ai_spend_reserve($1, $2, $3, $4, 'concept_image_edit', 'bfl/flux-kontext-pro', 'image_edit', $5) id`, [tenant, worst, String(tenant), opp, OWNER]);
 const raises = async (sql, p) => { try { await q(sql, p); return null; } catch (e) { return e.code || e.message; } };
 
 const plan = await q1(`select id from public.vision_plans where tenant_id = $1 order by phase limit 1`, [T1]);
@@ -38,8 +38,11 @@ const plan2 = await q1(`select id from public.vision_plans where tenant_id = $1 
 const src = (await q1(`insert into public.vision_plan_images (tenant_id, plan_id, kind, label, data_url) values ($1, $2, 'concept', 'GVL concept', $3) returning id`, [T1, plan.id, PNG])).id;
 
 // ── the caps as seeded ───────────────────────────────────────────────────────────────────────────────────────────────
-ok("the founding business's caps: total 500¢, gvl-correction 100¢", JSON.stringify(await q(`select scope, cap_cents::int c from public.ai_spend_caps where tenant_id = $1 order by scope`, [T1]))
-  === JSON.stringify([{ scope: "opportunity:gvl-correction", c: 100 }, { scope: "total", c: 500 }]));
+ok("the founding business's caps: total 500¢, gvl-correction 100¢, image-eval 400¢", JSON.stringify(await q(`select scope, cap_cents::int c from public.ai_spend_caps where tenant_id = $1 order by scope`, [T1]))
+  === JSON.stringify([{ scope: "opportunity:gvl-correction", c: 100 }, { scope: "opportunity:image-eval", c: 400 }, { scope: "total", c: 500 }]));
+for (const v of ["gvl-correction-2", "none", "evaluation"]) ok(`an opportunity with no cap row (${v}) can't be reserved (an allow-list)`, (await raises(`select public.ai_spend_reserve($1, 4, 'x', $2, 'c', 'm/x', 'image_edit', null)`, [T1, v])) === "PT403");
+for (const v of ["GVL-correction", "gvl_correction", "gvl-correction."]) ok(`an opportunity that isn't lower-case letters, digits and hyphens (${v}) → PT422`, (await raises(`select public.ai_spend_reserve($1, 4, 'x', $2, 'c', 'm/x', 'image_edit', null)`, [T1, v])) === "PT422");
+ok("a cap row can't be made for a non-normal tag", (await raises(`insert into public.ai_spend_caps (tenant_id, scope, cap_cents) values ($1, 'opportunity:GVL', 1)`, [T1])) === "23514");
 ok("another business has no cap: it can reserve nothing (default deny)", (await raises(`select public.ai_spend_reserve($1, 4, 'x', 'evaluation', 'c', 'm/x', 'image_edit', null)`, [T2])) === "PT403");
 
 // ── who may use the doors ────────────────────────────────────────────────────────────────────────────────────────────
@@ -64,14 +67,18 @@ ok("settle → settled, closed, over_reserved false at cost", (await q1(`select 
 ok("a settled row can't be settled or released again", (await raises(`select public.ai_spend_settle($1, $2, 1)`, [T1, r1.id])) === "PT404" && (await raises(`select public.ai_spend_release($1, $2, 'x')`, [T1, r1.id])) === "PT404");
 const r2 = await reserve(T1, 4); await q(`select public.ai_spend_release($1, $2, 'http_400')`, [T1, r2.id]);
 ok("release → released, counted as nothing", (await q1(`select status, actual_cents from public.ai_spend_reservations where id = $1`, [r2.id])).status === "released");
-const r3 = await reserve(T1, 4); const over = (await q1(`select public.ai_spend_settle($1, $2, 6) o`, [T1, r3.id])).o;
-ok("actual > reserved → kept at 6¢ and flagged over_reserved", over === true && Number((await q1(`select actual_cents from public.ai_spend_reservations where id = $1`, [r3.id])).actual_cents) === 6);
-ok("bad tags or amounts are refused (PT422)", (await raises(`select public.ai_spend_reserve($1, 0, 'x', 'e', 'c', 'm/x', 'o', null)`, [T1])) === "PT422"
+const r3 = await reserve(T1, 4); const over = (await q1(`select public.ai_spend_settle($1, $2, 1e9) o`, [T1, r3.id])).o;
+const r3row = await q1(`select actual_cents::float8 a, reported_cents::float8 rep from public.ai_spend_reservations where id = $1`, [r3.id]);
+ok("a report above the hold → counted AT the hold (4¢), the report kept (clamped to 1,000,000), flagged over_reserved", over === true && r3row.a === 4 && r3row.rep === 1000000, r3row);
+const r3b = await reserve(T1, 4); ok("a NaN cost is refused (PT422)", (await raises(`select public.ai_spend_settle($1, $2, 'NaN'::numeric)`, [T1, r3b.id])) === "PT422");
+await q(`select public.ai_spend_release($1, $2, 'test')`, [T1, r3b.id]);
+ok("NaN or Infinity can't be reserved", (await raises(`select public.ai_spend_reserve($1, 'NaN'::numeric, 'x', 'image-eval', 'c', 'm/x', 'o', null)`, [T1])) === "PT422" && (await raises(`select public.ai_spend_reserve($1, 'Infinity'::numeric, 'x', 'image-eval', 'c', 'm/x', 'o', null)`, [T1])) === "PT422");
+ok("bad tags or amounts are refused (PT422)", (await raises(`select public.ai_spend_reserve($1, 0, 'x', 'image-eval', 'c', 'm/x', 'o', null)`, [T1])) === "PT422"
   && (await raises(`select public.ai_spend_reserve($1, 4, 'x', 'has space', 'c', 'm/x', 'o', null)`, [T1])) === "PT422");
 
 // ── owners read their own; nobody else ───────────────────────────────────────────────────────────────────────────────
 const n = async (uid, t) => { const r = await as(uid, `select count(*)::int n from public.${t}`); return r.error ? r : r[0].n; };
-ok("an owner and an admin read their business's reservations and caps", (await n(OWNER, "ai_spend_reservations")) === 3 && (await n(OWNER, "ai_spend_caps")) === 2 && (await n(ADMIN, "ai_spend_reservations")) === 3);
+ok("an owner and an admin read their business's reservations and caps", (await n(OWNER, "ai_spend_reservations")) === 4 && (await n(OWNER, "ai_spend_caps")) === 3 && (await n(ADMIN, "ai_spend_reservations")) === 4);
 ok("crew, and another business's owner, read none", (await n(CREW, "ai_spend_reservations")) === 0 && (await n(OTHER, "ai_spend_reservations")) === 0 && (await n(OTHER, "ai_spend_caps")) === 0);
 
 // ── drafts ───────────────────────────────────────────────────────────────────────────────────────────────────────────
