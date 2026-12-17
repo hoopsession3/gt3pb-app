@@ -6,7 +6,7 @@ import { limitsFit } from "@/lib/rateLimit";
 import { isJsonObject, route } from "@/lib/apiRoute";
 import { raiseAlert } from "@/lib/serverAlerts";
 import { isUuid } from "@/lib/uuid";
-import { IMAGE_EDIT_MODELS, MAX_INSTRUCTION_CHARS, imageEdit, spendPaused } from "@/lib/aiGateway";
+import { IMAGE_EDIT_MODELS, IMAGE_EDIT_PER_CALL_CAP_CENTS, MAX_INSTRUCTION_CHARS, imageEdit, spendPaused } from "@/lib/aiGateway";
 import { dbReserver } from "@/lib/aiSpendLedger";
 import { governed } from "@/lib/designStudio/inference";
 import { gatewayProvider } from "@/lib/designStudio/gatewayProvider";
@@ -22,8 +22,10 @@ import { gatewayProvider } from "@/lib/designStudio/gatewayProvider";
 //   · The model is on the allow-list (lib/aiGateway IMAGE_EDIT_MODELS: openai/gpt-image-2, bfl/flux-kontext-pro).
 //   · ONE reservation, the gateway's: it holds its own computed worst case (imageEditWorstCaseCents) in the database
 //     ledger (lib/aiSpendLedger → 0483) before anything is sent. A call over PER_CALL_CAP_CENTS is refused before the
-//     ledger is asked (governed's capped ledger); the $5 total and the opportunity's sub-cap ($1 for gvl-correction) are
-//     the database's to refuse (402); one paid call in flight per business (409). No retries, no fallback: another try
+//     ledger is asked (governed's capped ledger); a token-priced model holds the whole per-call cap, and the ledger never
+//     records a call above its hold (a report above it is flagged and alerted), so the caps are hard. The $5 total and
+//     the opportunity's sub-cap are the database's to refuse (402); the opportunity must be an APPROVED one — a cap row
+//     of its own (gvl-correction $1, image-eval $4) — or nothing is reserved; one paid call in flight per business (409). No retries, no fallback: another try
 //     is another request, so another reservation. A 5xx or a timeout after sending is settled at the worst case; actual >
 //     reserved is kept, flagged in the ledger, and raised as an alert.
 //   · Attributed: entity (the business), opportunity, capability "concept_render", model, operation "image_edit".
@@ -35,9 +37,10 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 150;
 /** No single edit may hold more than this, whatever a model's worst case says (the ledger caps the total). */
-export const PER_CALL_CAP_CENTS = 50;
+export const PER_CALL_CAP_CENTS = IMAGE_EDIT_PER_CALL_CAP_CENTS;
 const PRIVATE = { "Cache-Control": "private, no-store, max-age=0" };
-const TAG = /^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,79}$/;
+/** An opportunity tag as 0483 takes it: lower-case letters, digits and hyphens (approved ones have a cap row). */
+const OPPORTUNITY = /^[a-z0-9][a-z0-9-]{0,40}$/;
 const MAX_KEPT = 900_000;   // 0478's rule for a picture's data: URL
 const no = (status: number, error: string, extra: Record<string, unknown> = {}) => NextResponse.json({ ok: false, error, ...extra }, { status, headers: PRIVATE });
 const sha256 = (s: string) => createHash("sha256").update(s, "utf8").digest("hex");
@@ -59,11 +62,11 @@ async function post(req: Request) {
   const imageId = typeof body.imageId === "string" ? body.imageId : "";
   const instruction = typeof body.instruction === "string" ? body.instruction.trim() : "";
   const model = typeof body.model === "string" ? body.model : "";
-  const opportunity = typeof body.opportunity === "string" ? body.opportunity : "";
+  const opportunity = typeof body.opportunity === "string" ? body.opportunity.trim().toLowerCase() : "";
   if (!isUuid(imageId)) return no(400, "imageId is a stored picture's id.");
   if (!instruction || instruction.length > MAX_INSTRUCTION_CHARS) return no(400, `The instruction is 1–${MAX_INSTRUCTION_CHARS} characters.`);
   if (!IMAGE_EDIT_MODELS.includes(model)) return no(400, `The model must be one of: ${IMAGE_EDIT_MODELS.join(", ")}.`);
-  if (!TAG.test(opportunity)) return no(400, "opportunity is a short tag (letters, digits, _.:/-), e.g. gvl-correction.");
+  if (!OPPORTUNITY.test(opportunity)) return no(400, "opportunity is an approved tag (lower-case letters, digits, hyphens), e.g. gvl-correction.");
 
   if (!(await limitsFit(supabaseAdmin, [
     { bucket: `aigw-image:u:${me.id}`, windowMs: 60_000, max: 4 },
@@ -89,16 +92,17 @@ async function post(req: Request) {
     if (r.code === "no_reservation") {
       if (/ai_spend_in_flight/.test(r.reason)) return no(409, "Another AI edit is running — try again when it's done. Nothing was sent.", { code: "in_flight" });
       if (/ai_spend_cap|over the \d+¢ cap/.test(r.reason)) return no(402, "The AI spend cap would be passed — nothing was sent.", { code: "cap" });
+      if (/not an approved opportunity/.test(r.reason)) return no(403, "That opportunity isn't approved for AI spend — nothing was sent.", { code: "opportunity" });
       return no(503, "The spend ledger refused or couldn't be asked — nothing was sent.", { code: "no_reservation" });
     }
     if (/workload identity|No gateway credential/.test(r.reason)) return no(503, "The AI gateway's workload identity isn't available — nothing was sent.", { code: "no_credential" });
     return no(502, r.reason, { code: "failed" });
   }
-  const out = r.output as { dataUrl: string; model: string; promptHash: string; worstCaseCents?: number; overReserved?: boolean };
+  const out = r.output as { dataUrl: string; model: string; promptHash: string; worstCaseCents?: number; reportedCents?: number; overReserved?: boolean };
   if (out.overReserved) {
     await raiseAlert({ severity: "important", category: "money", kind: "ai_spend_over_reserved", subjectId: r.reservationId,
       title: "An AI edit cost more than was held",
-      body: `${model} reported ${r.costCents.toFixed(2)}¢ against ${(out.worstCaseCents ?? 0).toFixed(2)}¢ held (${opportunity}). The ledger keeps what it cost; check the model's worst case.`,
+      body: `${model} reported ${(out.reportedCents ?? r.costCents).toFixed(2)}¢ against ${(out.worstCaseCents ?? 0).toFixed(2)}¢ held (${opportunity}). The ledger counted the hold and kept the report; check the provider's bill and the per-call cap.`,
       link: "/crew?s=settings&a=set-ai" });
   }
   if (out.dataUrl.length > MAX_KEPT) return no(422, "The edited picture is too large to keep (it was paid for and counted).", { code: "too_large", costCents: r.costCents });
