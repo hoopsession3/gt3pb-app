@@ -32,7 +32,7 @@ export type ConceptInput = { revisionHash: string; camera: string | null; source
   sourceDataUrl?: string; model?: string };
 export type ConceptOutput = { dataUrl: string; model: string; promptHash: string;
   /** What was held for it, and whether the provider reported more (kept as charged; the route raises an alert). */
-  worstCaseCents?: number; overReserved?: boolean };
+  worstCaseCents?: number; reportedCents?: number; overReserved?: boolean };
 export type InputOf<C extends Capability> = C extends "design_edit" ? EditInput : ConceptInput;
 export type OutputOf<C extends Capability> = C extends "design_edit" ? EditOutput : ConceptOutput;
 export type InferenceRequest<C extends Capability = Capability> = { capability: C; tags: InferenceTags; input: InputOf<C> };
