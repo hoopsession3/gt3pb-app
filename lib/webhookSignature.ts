@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 // AN INBOUND WEBHOOK PROVES WHO SENT IT, IN ONE PLACE (2026-10-11, wave 2 · alerts).
 //
@@ -20,8 +20,10 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 /** The same bytes, compared in constant time; false (never a throw) when the lengths differ. */
 export function sameBytes(got: string, expected: string): boolean {
-  const a = Buffer.from(got, "utf8"), b = Buffer.from(expected, "utf8");
-  return a.length === b.length && timingSafeEqual(a, b);
+  // Both sides hashed first (gateway-ops review, 2026-12-17): equal-length digests, so neither the comparison's time nor
+  // an early length check says how long the secret is. Equal strings ⇔ equal digests.
+  const a = createHash("sha256").update(got, "utf8").digest(), b = createHash("sha256").update(expected, "utf8").digest();
+  return timingSafeEqual(a, b);
 }
 
 /** Square: base64(HMAC-SHA256(signature key, notification URL + raw body)) in x-square-hmacsha256-signature. The URL is

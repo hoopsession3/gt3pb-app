@@ -1,3 +1,8 @@
+// TODO(gateway-ops review, 2026-12-17 — MEDIUM, scope): this client calls Anthropic directly from ~32 routes (the public
+// concierge among them), outside AI_SPEND_PAUSED and outside the 0483 spend ledger; it is metered after the fact in
+// ai_usage (0190) only. The approved $5 evaluation covers the AI gateway path alone; this is a separate, existing budget.
+// To do (its own reviewed change): route these calls through lib/aiGateway's chatJson with a reservation, or put them
+// behind the same kill switch and a ledger cap. Tracked in the ops note (ai-gateway-ops.md, "Out of scope").
 // Server-only Anthropic client. Calls the Messages API (optionally with tool use).
 // ANTHROPIC_API_KEY is a server secret set on the host — NEVER import this into client code.
 // The browser never talks to Anthropic directly; it calls our API routes, which call this.

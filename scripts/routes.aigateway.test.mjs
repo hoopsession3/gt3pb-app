@@ -182,7 +182,9 @@ const GW = readFileSync(join(ROOT, "lib/aiGateway.ts"), "utf8").replace(/\/\/.*$
 ok("lib/aiGateway's code never names x-vercel-oidc-token and never reads process.env.VERCEL_OIDC_TOKEN", !/x-vercel-oidc-token/i.test(GW) && !/process\.env\.VERCEL_OIDC_TOKEN/.test(GW));
 ok("the route's header says paid inference needs its own approved release with a database-backed reservation ledger", /Paid inference requires a separate,\s*\n?\/\/\s*approved release with a database-backed reservation ledger/.test(SRC));
 
-// ── 6. no route reaches paid inference: lib/aiGateway's paid calls are imported nowhere under app/ ──────────────────
+// ── 6. what reaches paid inference: exactly one owner-only route, through the database ledger ───────────────────────
+// (gw-images, 2026-12-16) The image-edit route is the one door to paid inference; chatJson and imageGenerate stay
+// unreachable. Every importer of lib/aiGateway is named here, and only the image-edit route may call imageEdit.
 function walk(dir, out = []) {
   for (const n of readdirSync(dir)) {
     const p = join(dir, n);
@@ -192,9 +194,20 @@ function walk(dir, out = []) {
 }
 const appFiles = walk(join(ROOT, "app")).concat(walk(join(ROOT, "lib")).filter((p) => !p.endsWith("lib/aiGateway.ts")), walk(join(ROOT, "components")));
 const importers = appFiles.filter((p) => /from\s+["'](?:@\/lib\/|\.\.?\/(?:\.\.\/)*(?:lib\/)?)aiGateway["']/.test(readFileSync(p, "utf8"))).map((p) => p.slice(ROOT.length + 1));
-ok("one file imports lib/aiGateway: app/api/ai-gateway/status/route.ts", JSON.stringify(importers) === JSON.stringify(["app/api/ai-gateway/status/route.ts"]), importers);
+ok("lib/aiGateway's importers are exactly: the image-edit, probe and status routes, and lib/aiSpendLedger (its types)",
+  JSON.stringify(importers) === JSON.stringify(["app/api/ai-gateway/image-edit/route.ts", "app/api/ai-gateway/probe/route.ts", "app/api/ai-gateway/status/route.ts", "lib/aiSpendLedger.ts"]), importers);
+ok("lib/aiSpendLedger imports only types from lib/aiGateway", /import type \{[^}]*\} from "\.\/aiGateway";/.test(readFileSync(join(ROOT, "lib/aiSpendLedger.ts"), "utf8")));
 const paid = appFiles.filter((p) => { const t = readFileSync(p, "utf8").replace(/\/\/.*$/gm, ""); return /\b(chatJson|imageEdit|imageGenerate)\s*\(/.test(t) || /ai-gateway\.vercel\.sh\/v1\/(chat|images|embeddings|completions)/.test(t); }).map((p) => p.slice(ROOT.length + 1));
-ok("no file under app/, lib/ or components/ calls chatJson / imageEdit / imageGenerate or names a paid gateway endpoint", paid.length === 0, paid);
+ok("the only call of a paid gateway function is the studio's gateway provider calling what it is handed (imageEdit / chat)", JSON.stringify(paid) === JSON.stringify(["lib/designStudio/gatewayProvider.ts"])
+  && !/from\s+["'][^"']*aiGateway["']/.test(readFileSync(join(ROOT, "lib/designStudio/gatewayProvider.ts"), "utf8")), paid);
+ok("…and the one route that hands it a paid function is the image-edit route, which hands it imageEdit alone (never chatJson or imageGenerate)",
+  appFiles.filter((p) => /gatewayProvider\(\{[^}]*\b(imageEdit|chat)\b/.test(readFileSync(p, "utf8"))).map((p) => p.slice(ROOT.length + 1)).join() === "app/api/ai-gateway/image-edit/route.ts"
+  && !/\b(chatJson|imageGenerate)\b/.test(readFileSync(join(ROOT, "app/api/ai-gateway/image-edit/route.ts"), "utf8").replace(/\/\/.*$/gm, "")));
+{ const IE = readFileSync(join(ROOT, "app/api/ai-gateway/image-edit/route.ts"), "utf8").replace(/\/\/.*$/gm, "");
+  ok("the image-edit route gates on adminFromRequest (owner or admin), checks the kill switch before reading the body, and reserves through the database ledger (dbReserver)",
+    /adminFromRequest\(req\)/.test(IE) && IE.indexOf("spendPaused(") < IE.indexOf("req.json()") && /dbReserver\(supabaseAdmin, tenant, me\.id\)/.test(IE) && /governed\(/.test(IE));
+  ok("…and it never writes a published picture or a link: no vision_plan_images insert/update, no vision_shares",
+    !/from\("vision_plan_images"\)\s*\.(insert|update|upsert|delete)/.test(IE) && !/vision_shares|vision_share_publish/.test(IE)); }
 
 // ── 7. oidcTokenVia on its own ───────────────────────────────────────────────────────────────────────────────────
 const G = load("lib/aiGateway.ts");
