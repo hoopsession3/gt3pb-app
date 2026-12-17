@@ -2739,7 +2739,7 @@ body:has(.conc-sheet) .rail{display:flex}
 .rail-grip{width:36px;height:24px;border-radius:var(--r-md);border:1px solid var(--line2);background:var(--card);color:var(--cream-d);font-size:13px;line-height:1;cursor:grab;touch-action:none;-webkit-appearance:none;appearance:none}
 .rail.dragging .rail-grip{cursor:grabbing;color:var(--gold2);border-color:var(--gold2)}
 .rail-fold{width:28px;height:24px;border-radius:var(--r-md);border:1px solid var(--line2);background:var(--card);color:var(--cream-d);font-size:13px;line-height:1;cursor:pointer;-webkit-appearance:none;appearance:none}
-.rail-open{width:26px;height:56px;border-radius:var(--r-2xl) 0 0 14px;border:1px solid var(--gold2);border-right:none;background:var(--card);color:var(--gold2);font-size:16px;font-weight:700;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.35);-webkit-appearance:none;appearance:none;animation:rail-raise .9s ease both}
+.rail-open{width:28px;height:56px;border-radius:var(--r-2xl) 0 0 14px;border:1px solid var(--gold2);border-right:none;background:var(--card);color:var(--gold2);font-size:16px;font-weight:700;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.35);-webkit-appearance:none;appearance:none;animation:rail-raise .9s ease both}
 .rail-txt{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;text-align:left}
 .rail-txt b{font-family:var(--sans);font-weight:800;font-size:13px}
 .rail-txt i{font-style:normal;font-family:var(--sans);font-weight:600;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--cream-d)}
