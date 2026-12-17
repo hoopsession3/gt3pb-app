@@ -133,6 +133,16 @@ if (health.status === 200) {
 if (head) ok(`live: production is this tree (${built || "?"} = ${head})`, same(built, head),
   built ? `production runs ${built}; this tree is ${head}. Not deployed yet, or main is ahead/behind — do not read the rest as a verdict on this commit.` : "no build hash in /api/health");
 else console.log("  · live: not a git checkout here — the build hash is not compared");
+// THE AI CONNECTION, CHECKED AUTOMATICALLY (2026-12-16, gw-images; lib/aiGatewayProbe). With the probe's secret, ask
+// /api/ai-gateway/probe: one free read of the AI gateway as this deployment (its claim-bound OIDC token), kept for
+// Settings › AI and alerted on failure. A deployment that doesn't have the route yet (404) is said, not failed.
+if (PROBE) {
+  const ai = await json("/api/ai-gateway/probe", PROBE);
+  if (ai.status === 404) console.log("  · ai: /api/ai-gateway/probe isn't deployed yet — the automated AI connection check starts when it is");
+  else ok("live: the AI gateway knows this deployment (automated check: workload identity, the free credits read)",
+    ai.status === 200 && ai.body?.ok === true && ai.body?.pass === true,
+    ai.status === 403 ? "403 — the site's HEALTH_PROBE_SECRET and this check's differ" : `${said(ai)} — ${JSON.stringify({ pass: ai.body?.pass ?? null })} (Settings › AI › AI connection; an alert was raised)`);
+} else console.log("  · ai: no HEALTH_PROBE_SECRET here — the automated AI connection check runs from the scheduled check");
 
 // ── 2. CURRENT ──────────────────────────────────────────────────────────────────────────────────
 // HELD ON PURPOSE (2026-10-11). A migration held back until something outside the database is true (0376 waits for
