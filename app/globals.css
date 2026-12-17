@@ -26,6 +26,8 @@ h1,h2,h3,h4,.k-title,.auth-headline,.shop-h1,.mast-stmt{text-wrap:balance}
 p,.entry-why,.gl-uc,.k-sub{text-wrap:pretty}
 
 :root{
+  /* the screen's measures (DESIGN-STANDARD 41): a console title, a metric, the gaps — css.audit ONE MEASURE */
+  --t-screen:22px; --t-metric:22px; --sp-group:12px; --sp-tight:8px;
   /* ONE :root. Every token this stylesheet owns is declared here and nowhere else — the design
      ratchet (scripts/design.ratchet.mjs, rootBlocks) holds it at one. Sections below that USE a
      token say so beside their rules; they do not re-open :root to declare it. */
@@ -471,7 +473,7 @@ html:not([data-viewer="guest"]) .tab[data-for="guest"]{display:none}
 .opnav .tab.on::after{background:var(--gold2)}
 .tab:active{transform:scale(.94)}
 .tab svg{width:22px;height:22px}
-.tab .tl{font-family:var(--sans);font-weight:600;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.tab .tl{font-family:var(--sans);font-weight:500;font-size:11px;letter-spacing:0;text-transform:none;white-space:nowrap}
 .toast{position:absolute;left:22px;right:22px;bottom:calc(96px + env(safe-area-inset-bottom,0px));background:var(--ok-fill);color:#fff;border-radius:15px;padding:14px 16px;font-family:var(--sans);font-weight:600;letter-spacing:.4px;font-size:13px;z-index:60;transform:translateY(220%);opacity:0;pointer-events:none;transition:transform .3s,opacity .3s;display:flex;gap:10px;align-items:center;line-height:1.35}  /* 5.1:1 (R6; on --ok, 3.1) */
 /* never cover the CartBar (2026-08-01 audit: "Added — keep building" landed ON the Review bar it
    was pointing at) — with the bar in the shell, the toast rides one story higher. */
@@ -499,8 +501,6 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .toprow .eyb,.drop .eyb,.memcard .mt .eyb,.referral .eyb{font-weight:650}
 /* buttons: Apple restraint (less tracking, optical size) */
 .bring button,.rsvp,.drop .badge,.tag{letter-spacing:.4px}
-/* nav labels */
-.tab .tl{letter-spacing:.3px;font-weight:600}
 /* section labels a touch tighter for Inter caps */
 .sec,.menucat,.spec-label{font-weight:650}
 
@@ -643,7 +643,6 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .adm-live-status{display:flex;align-items:center;gap:9px;min-width:0}
 .adm-live-at{color:var(--cream-m);font-weight:400}
 .adm-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--cream-m);margin-right:7px;vertical-align:middle;flex:0 0 auto}
-.adm-dot.on{background:#46c14a;box-shadow:0 0 0 3px rgba(70,193,74,.2)}
 /* KDS collapsible stages */
 .kds-stage{margin-top:14px}
 .kds-stage-h{width:100%;display:flex;align-items:center;gap:10px;background:none;border:none;border-bottom:1px solid var(--line2);padding:6px 2px 8px;cursor:pointer;color:var(--cream)}
@@ -719,7 +718,6 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .ev-head-main{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
 /* The light is the live flag, and it is only drawn when the flag is out (2026-10-05). It used to be
    drawn on every card as an empty ring, which on a phone reads as a checkbox nobody can tick. */
-.ev-led{flex:0 0 auto;width:9px;height:9px;border-radius:50%;background:var(--red);box-shadow:0 0 8px 1px rgba(214,75,70,.7);animation:evpulse 1.7s ease-in-out infinite}
 /* The line above the title is the DATE now ("Sat, Oct 24 · in 19 days"), not "EVENT 01" — the one
    thing a list of dated commitments is scanned for, so it is read at --cream-m, not dimmed. */
 .ev-tag{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--cream-m);margin-bottom:4px;display:block}
@@ -733,7 +731,6 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .ev-head-badges{display:flex;align-items:center;gap:6px;flex:0 0 auto}
 .ev-badge{font-family:var(--mono);font-weight:500;font-size:11px;letter-spacing:.1em;text-transform:uppercase;padding:3px 7px;border-radius:var(--r-sm);background:color-mix(in srgb, var(--brand-cream) 7%, transparent);color:var(--cream-m);white-space:nowrap}
 .ev-badge.gold{background:color-mix(in srgb, var(--brand-gold2) 15%, transparent);color:var(--gold2)}
-.ev-badge.live{background:color-mix(in srgb, var(--brand-red) 18%, transparent);color:var(--red-h);animation:evpulse 2s ease-in-out infinite}
 .ev-badge.roi{background:rgba(106,160,92,.16);color:#8fce86}
 .ev-badge.roi.neg{background:color-mix(in srgb, var(--brand-red) 16%, transparent);color:var(--red-h)}
 @keyframes evpulse{0%,100%{opacity:1}50%{opacity:.5}}
@@ -935,7 +932,7 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .cat-from{flex:1 0 100%;margin-top:5px;font-family:var(--sans);font-size:12px;line-height:1.45;color:var(--cream-m)}
 .cat-from.off{color:var(--oa-red, #B82420);font-weight:600}
 .cat-name{flex:1;min-width:0;font-family:var(--sans);font-weight:650;font-size:13px;letter-spacing:-.2px;color:var(--cream);align-self:center}
-.cat-row .ev-f{flex:0 1 64px;min-width:44px}
+.cat-row .ev-f{flex:0 1 88px;min-width:72px}
 .cat-margin{flex:0 0 auto;align-self:center;font-family:var(--mono);font-size:12px;color:var(--gold2);min-width:36px;text-align:right}
 /* Find Us — the quiet chip row (never a second CTA): Get-directions (the Where round, 2026-08-01)
    + the go-live ping chip (0257). ONE shared recipe so the two chips can never drift apart. */
@@ -1228,9 +1225,9 @@ textarea.auth-input{resize:vertical;min-height:64px;font-family:var(--sans);line
 .opnav .tab.on{color:var(--gold2)}
 /* Top pad dropped 2px→0 (2026-07-16, ground-up redesign): pulls the title flush up against
    .toprow so the two read as one header zone instead of two stacked bands. */
-.op-head{padding:0 2px 14px}
+.op-head{padding:0 2px var(--sp-group)}
 .op-head-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.op-head-t{font-family:var(--sans);font-style:normal;font-weight:800;font-size:28px;color:var(--cream);line-height:1}
+.op-head-t{font-family:var(--sans);font-style:normal;font-weight:800;font-size:var(--t-screen);color:var(--cream);line-height:1.15;letter-spacing:-.01em}
 /* (The WHEN pill's three rules lived here; the pill left the header 2026-10-04 — see app/crew/page.tsx.) */
 /* crew eyebrow → section guide */
 /* The crew header (2026-10-07): Back and the mode switch lead the row, search · guide · inbox close it —
@@ -1278,7 +1275,7 @@ textarea.auth-input{resize:vertical;min-height:64px;font-family:var(--sans);line
 /* Prep — events as cards, grouped by date/when, with a pull-up to re-sort */
 .adm-prep .sec{display:flex;align-items:center;gap:10px}
 .prep-group{margin-bottom:16px}
-.prep-group-h{font-family:var(--sans);font-weight:600;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--cream-m);margin:10px 0 9px;display:flex;align-items:center;gap:8px}
+.prep-group-h{font-family:var(--sans);font-weight:600;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--cream-m);margin:var(--sp-group) 0 var(--sp-tight);display:flex;align-items:center;gap:8px}
 .prep-group-h span{color:var(--gold2);background:rgba(168,124,63,.12);border-radius:var(--r-4xl);padding:1px 8px;font-size:11px}
 .prep-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .prep-card{position:relative;overflow:hidden;display:flex;flex-direction:column;gap:5px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:var(--r-3xl);padding:13px 13px 15px;cursor:pointer;-webkit-appearance:none;appearance:none;box-shadow:0 6px 16px rgba(0,0,0,.16)}
@@ -1286,7 +1283,6 @@ textarea.auth-input{resize:vertical;min-height:64px;font-family:var(--sans);line
 .prep-card.live{border-color:color-mix(in srgb, var(--brand-red) 45%, transparent);box-shadow:0 6px 16px rgba(0,0,0,.16),inset 3px 0 0 var(--red)}
 .prep-card-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .prep-card-when{font-family:var(--mono);font-size:11px;letter-spacing:.4px;color:var(--gold2)}
-.prep-card-livetag{font-family:var(--sans);font-weight:700;font-size:11px;letter-spacing:.05em;color:var(--red-h)}
 .prep-card-title{font-family:var(--sans);font-weight:600;font-size:15px;color:var(--cream);line-height:1.2}
 .prep-card-loc{font-size:12px;color:var(--cream-m);line-height:1.3}
 .prep-card-foot{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:4px}
@@ -1406,7 +1402,7 @@ textarea.auth-input{resize:vertical;min-height:64px;font-family:var(--sans);line
 .vendor-sug-main span{display:block;font-size:12px;color:var(--cream-m);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* supply picker */
-.adm-prep-actions{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.adm-prep-actions{display:flex;gap:var(--sp-tight);flex-wrap:wrap;align-items:center;margin-top:var(--sp-tight)}
 .supply-list{max-height:42vh;overflow-y:auto;margin:4px 0}
 .supply-off{color:var(--cream-m);font-size:11px}
 .supply-crit{color:var(--red-h);font-size:11px}
@@ -1427,7 +1423,6 @@ textarea.auth-input{resize:vertical;min-height:64px;font-family:var(--sans);line
 .admin .adm-task-link{width:38px;height:38px;font-size:16px;border-radius:9px}
 .admin .ev-f input,.admin .ev-f select,.admin .ev-input{min-height:46px}
 .admin .ev-golive{min-height:54px}
-.admin .op-head-t{font-size:28px}
 .admin .sec{font-size:12px}
 .admin .toprow{flex-wrap:wrap;row-gap:8px} /* wraps instead of overflowing 320px viewports at rd-t2/t3 zoom (CSS audit pack 2 2026-07) */
 /* Bottom pad dropped 2px→0 (2026-07-16, ground-up redesign) — closes the seam to .op-head above
@@ -1463,7 +1458,7 @@ textarea.auth-input{resize:vertical;min-height:64px;font-family:var(--sans);line
 
 /* Account avatar — coconut mark + role-aware dropdown */
 .acct{position:relative;flex:0 0 auto}
-.acct-av{position:relative;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:#1a1310;border:2px solid var(--gold2);cursor:pointer;padding:0}
+.acct-av{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:#1a1310;border:2px solid var(--gold2);cursor:pointer;padding:0}
 .acct-av:active{transform:scale(.96)}
 .acct-caret{position:absolute;right:-3px;bottom:-3px;width:16px;height:16px;border-radius:50%;background:var(--gold2);display:flex;align-items:center;justify-content:center;border:2px solid #0a0907}
 
@@ -1613,7 +1608,7 @@ textarea.auth-input{resize:vertical;min-height:64px;font-family:var(--sans);line
    of the row, 40px tall. The 27px pills beside a row's words left them three lines and a sliver. */
 .set-stack{display:flex;flex-direction:column;gap:4px}
 .set-seg{display:flex;gap:3px;margin-top:8px;padding:3px;border-radius:var(--r-lg);background:var(--ink2-onLight-08)}
-.set-seg > button{flex:1 1 0;min-height:40px;border:0;border-radius:var(--r-md);background:transparent;color:var(--cream-m);font-family:var(--sans);font-weight:700;font-size:13px;cursor:pointer;-webkit-appearance:none;appearance:none}
+.set-seg > button{flex:1 1 0;min-height:44px;border:0;border-radius:var(--r-md);background:transparent;color:var(--cream-m);font-family:var(--sans);font-weight:700;font-size:13px;cursor:pointer;-webkit-appearance:none;appearance:none}
 .set-seg > button.on{background:var(--ink-onLight-16);color:var(--cream)}
 .app.crew-day .set-seg > button.on{background:var(--card);box-shadow:0 1px 3px var(--ink-onLight-16)}
 /* A ROW'S PARTS (2026-10-06, the settings-by-category round). One topic per Settings row; what used to
@@ -2243,7 +2238,7 @@ h5.pr-h{font-size:13px;color:var(--cream-d)}
 @keyframes inspWaitPulse{0%,100%{opacity:.3;transform:scale(.8)}50%{opacity:1;transform:scale(1)}}
 
 /* ── Plan sub-nav (segmented, one module at a time) ── */
-.subnav{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:8px 0;margin:-6px 0 4px;-webkit-overflow-scrolling:touch}  /* 8px above and below: a row that scrolls clips what reaches past it, and a chip reaches 8px past its edges to 44 */
+.subnav{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:9px 0;margin:2px 0 4px;-webkit-overflow-scrolling:touch}  /* 8px above and below: a row that scrolls clips what reaches past it, and a chip reaches 8px past its edges to 44 */
 
 /* ── QuickDock — floating Ask + Note launcher ── */
 .k-icon-btn.qd-fab{position:absolute;right:16px;bottom:16px;box-shadow:0 8px 22px rgba(0,0,0,.35)}  /* the kit's large icon button, floated (a wide screen only) */
@@ -2306,7 +2301,7 @@ h5.pr-h{font-size:13px;color:var(--cream-d)}
 .spend-foot{font-family:var(--sans);font-size:11px;color:var(--cream-d);line-height:1.45;margin-top:2px}
 
 /* ── Studio — collaborative marketing studio ── */
-.studio-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.studio-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 10px;margin-bottom:16px}
 /* R49: the search keeps its room, Select beside it */
 .studio-top > input[type=search]{flex:1 1 calc(100% - 110px);min-width:0}
 .studio-back{background:none;border:none;color:var(--gold2);font-family:var(--sans);font-weight:600;font-size:15px;cursor:pointer;padding:4px 0}
@@ -2860,7 +2855,7 @@ body:has(.conc-sheet) .rail{display:flex}
 .app.crew-day .prod-f input,.app.crew-day .prod-f textarea,.app.crew-day .prod-f select,.app.crew-day .prod-addc select,.app.crew-day .prod-addc input{background-color:var(--card)}
 .prod-f input:focus,.prod-f textarea:focus,.prod-f select:focus{border-color:var(--gold2)}
 .prod-f input,.prod-f textarea,.prod-f select{width:100%;min-width:0}
-.prod-toggle{display:flex;align-items:center;gap:8px;min-height:32px;margin-top:12px;font-family:var(--sans);font-size:15px;color:var(--cream)}
+.prod-toggle{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:12px;font-family:var(--sans);font-size:15px;color:var(--cream)}
 .prod-recipe{margin-top:14px;border-top:1px solid var(--line);padding-top:11px}
 .prod-comp{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;font-family:var(--sans);font-size:13px;color:var(--cream);border-bottom:1px solid var(--line)}
 .prod-addc{display:flex;gap:7px;align-items:center;margin-top:9px}
@@ -3458,7 +3453,7 @@ body:has(.conc-sheet) .rail{display:flex}
 .app:has(.sheet2-scrim) .qd-fab{opacity:0;pointer-events:none}
 
 /* Trailer load-out: event picker in the header */
-.tl-evsel{margin-left:8px;font-weight:600;-webkit-appearance:none;appearance:none;max-width:60%}
+.tl-evsel{display:block;max-width:100%;margin:0 0 var(--sp-tight);font-weight:600;-webkit-appearance:none;appearance:none}
 .app.crew-day .tl-evsel{background-color:var(--ink-onLight-05)}
 
 /* Day-of crew brief — dress code + call details on the event/stop prep and on the crew's Today. */
@@ -4490,25 +4485,17 @@ button.chub-link{width:100%;text-align:left;font:inherit;cursor:pointer;-webkit-
 .co-paylater:disabled,.oa-paylater:disabled{opacity:.5}
 /* Money → Checkout & payments */
 /* Money dashboard — KPI header + grouped module labels (the flat-list fix) */
-.mkpi{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 8px}
-/* 2026-07-30 (Ryan: "maybe the UI just needed adjusting?") — a 3-tile strip used to render 2+1
-   with a dead hole beside the third tile on phones (his Readiness screenshot). The odd last tile
-   now takes the full row; on wider screens 3- and 4-tile strips sit as one even row instead. */
-.mkpi>.mkpi-tile:last-child:nth-child(odd){grid-column:1/-1}
-@media (min-width:560px){
-  .mkpi{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
-  .mkpi>.mkpi-tile:last-child:nth-child(odd){grid-column:auto}
-}
-.mkpi-tile{background:var(--card);border:1px solid var(--line2);border-radius:var(--r-3xl);padding:15px 14px}
-.mkpi-v{font-family:var(--sans);font-weight:800;font-size:28px;letter-spacing:-.02em;line-height:1;color:var(--gold2,#C8A661)}
-.mkpi-k{font-family:var(--sans);font-weight:600;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--cream-m);margin-top:6px}
+.mkpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:var(--sp-tight);margin:2px 0 var(--sp-group)}
+.mkpi-tile{background:var(--card);border:1px solid var(--line2);border-radius:var(--r-2xl);padding:10px 12px;min-width:0}
+.mkpi-v{font-family:var(--sans);font-weight:800;font-size:var(--t-metric);letter-spacing:-.02em;line-height:1;color:var(--gold2,#C8A661);font-variant-numeric:tabular-nums}
+.mkpi-k{font-family:var(--sans);font-weight:500;font-size:12px;line-height:1.25;color:var(--cream-m);margin-top:4px}
 /* Tappable tiles (2026-07-29 audit) — a <button> version of the same card. The base .mkpi-tile rule
    already overrides the UA button background/border/radius/padding, this just cleans up the rest
    (button text-align defaults to center, iOS adds its own chrome without appearance:none) and adds
    a small "leads somewhere" chevron so a tappable tile reads differently from a static one. */
 button.mkpi-tile{display:block;width:100%;font:inherit;text-align:left;cursor:pointer;-webkit-appearance:none;appearance:none;position:relative;transition:transform .1s}
 button.mkpi-tile:active{transform:scale(.98)}
-.mkpi-go::after{content:"›";position:absolute;top:12px;right:13px;font-family:var(--sans);font-weight:700;font-size:16px;line-height:1;color:var(--cream-m);opacity:.5}
+.mkpi-go::after{content:"›";position:absolute;top:9px;right:10px;font-family:var(--sans);font-weight:700;font-size:16px;line-height:1;color:var(--cream-m);opacity:.5}
 .app.crew-day .mkpi-tile{background:var(--card);border-color:var(--ink2-onLight-10);box-shadow:0 1px 2px rgba(26,22,16,.04)}
 
 /* ── Funnels · where people drop off (privacy-respecting analytics) ── */
@@ -4690,7 +4677,7 @@ button.mkpi-tile:active{transform:scale(.98)}
 /* Individual expense rows — logged but, until now, never viewable/editable/deletable again. */
 .spb-items{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line2);padding-top:10px}
 .spb-items-h{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--cream-m)}
-.spb-item{display:flex;align-items:center;gap:6px}
+.spb-item{display:flex;align-items:center;gap:6px;min-height:44px}
 .spb-item-x{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px;background:none;border:none;padding:6px 2px;cursor:pointer;text-align:left;-webkit-appearance:none;appearance:none}
 .spb-item-main{display:flex;align-items:baseline;gap:7px;min-width:0;overflow:hidden;font-family:var(--sans);font-size:13px;color:var(--cream)}
 .spb-item-main b{font-variant-numeric:tabular-nums;flex:0 0 auto}
@@ -4884,7 +4871,7 @@ button.mkpi-tile:active{transform:scale(.98)}
 .pb-foot a{color:var(--gold2,#C8A661)}
 
 /* strategy collaboration (playbook: threads, decision log, builder) */
-.st-discuss{background:none;border:none;font-family:var(--sans);font-weight:600;font-size:11px;letter-spacing:.06em;color:var(--cream-m);padding:6px 0 0;cursor:pointer;-webkit-appearance:none;appearance:none}
+.st-discuss{min-height:44px;background:none;border:none;font-family:var(--sans);font-weight:600;font-size:11px;letter-spacing:.06em;color:var(--cream-m);padding:6px 0 0;cursor:pointer;-webkit-appearance:none;appearance:none}
 .st-row{display:flex;gap:16px;align-items:center}
 .st-thread{display:flex;flex-direction:column;gap:8px;margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
 .st-msg{font-family:var(--sans);font-size:13px;line-height:1.5;color:var(--cream)}
@@ -4945,7 +4932,6 @@ button.mkpi-tile:active{transform:scale(.98)}
 .pipe-toolsblock{order:9;margin-top:22px}
 .pipe-tools-h{margin:0 0 6px}
 .pipe-kpi{grid-template-columns:repeat(3,1fr)}
-.pipe-kpi>.mkpi-tile:last-child:nth-child(odd){grid-column:auto}
 .pipe-rail{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
 .pipe-src{font-style:normal;font-family:var(--sans);font-weight:600;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--gold2);background:rgba(184,144,47,.12);border:1px solid rgba(184,144,47,.3);border-radius:var(--r-md);padding:2px 6px;margin-left:6px}
 .pipe-next.today{color:var(--gold2);font-weight:600}
@@ -5102,7 +5088,7 @@ button.pipe-dealrow-t{background:none;border:none;margin:0;padding:0;text-align:
 
 /* pickup-day / which-Sunday pills (shared) */
 .dl-days{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
-.oa-day{flex:1;min-width:130px;display:flex;flex-direction:column;gap:3px;align-items:flex-start;text-align:left;background:none;border:1px solid var(--line2);border-radius:var(--r-xl);padding:11px 13px;cursor:pointer;-webkit-appearance:none;appearance:none;color:var(--cream)}
+.oa-day{flex:1;min-width:130px;min-height:44px;display:flex;flex-direction:column;gap:3px;align-items:flex-start;text-align:left;background:none;border:1px solid var(--line2);border-radius:var(--r-xl);padding:11px 13px;cursor:pointer;-webkit-appearance:none;appearance:none;color:var(--cream)}
 .oa-day b{font-family:var(--sans);font-weight:750;font-size:13px}
 .oa-day span{font-family:var(--sans);font-size:11px;color:var(--cream-m)}
 .oa-day.sel{border-color:var(--gold2);background:color-mix(in srgb, var(--brand-gold2) 10%, transparent)}
@@ -5309,7 +5295,6 @@ input,select,textarea,progress{accent-color:var(--gold2)}
 
 /* THE living element: when the truck is live, the dot breathes. Slow, quiet, unmistakable. */
 @keyframes breathe{0%,100%{box-shadow:0 0 0 3px rgba(70,193,74,.2)}50%{box-shadow:0 0 0 7px rgba(70,193,74,.07)}}
-.adm-dot.on{animation:breathe 2.6s var(--ease) infinite}
 
 /* Primary CTAs: machined edge (hairline top light) + a pointer-only lift. Touch keeps the
    existing press-scale; nothing moves on its own. */
@@ -5791,13 +5776,13 @@ button.mytask-main{-webkit-appearance:none;appearance:none;background:none;borde
 [data-surface="console"] .btn-pri{background:var(--gold);color:var(--char2);box-shadow:none}
 .btn-sec{background:transparent;color:var(--cream);border-color:var(--line2)}
 .btn-wide{display:flex;width:100%}
-:is(.btn-ter,.btn-del){display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:12px 4px;margin:-10px -4px;background:none;border:none;font-family:var(--sans);font-weight:600;font-size:15px;letter-spacing:normal;text-transform:none;text-decoration:none;cursor:pointer;-webkit-appearance:none;appearance:none;transition:opacity .15s var(--ease)}
+:is(.btn-ter,.btn-del){display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:12px 4px;margin:-10px -4px;background:none;border:none;font-family:var(--sans);font-weight:600;font-size:15px;letter-spacing:normal;text-transform:none;text-decoration:none;cursor:pointer;-webkit-appearance:none;appearance:none;transition:opacity .15s var(--ease)}
 .btn-ter{color:var(--gold2)}
 .btn-ter b,.btn-ter span{color:var(--gold);font-weight:600}
 .btn-del{color:var(--red-h)}
 .app.crew-day .btn-del{color:var(--red-onLight)}
-.btn-sm{position:relative;min-height:var(--btn-h-sm);padding:6px 14px;border-radius:var(--r-lg);font-size:15px}
-.btn-sm::after{content:"";position:absolute;left:0;right:0;top:-4px;bottom:-4px}
+.btn-sm{position:relative;min-height:var(--btn-h-sm);min-width:44px;padding:6px 14px;border-radius:var(--r-lg);font-size:15px}
+.btn-sm::after{content:"";position:absolute;left:0;right:0;top:-6px;bottom:-6px}
 :is(.btn-pri,.btn-sec,.btn-ter,.btn-del):active:not(:disabled){opacity:.7}
 :is(.btn-pri,.btn-sec):active:not(:disabled){transform:scale(.97)}
 :is(.btn-pri,.btn-sec,.btn-ter,.btn-del):disabled{opacity:.45;cursor:default}
@@ -5880,14 +5865,14 @@ button.mytask-main{-webkit-appearance:none;appearance:none;background:none;borde
    the fan card's ribbon (art). */
 /* segmented control (controls.tsx): the chosen one fills itself until its thumb has measured */
 /* .k-seg-scroll scrolls; its padding keeps each option's 44px reach (a scroll clips). .k-seg-wrap takes the margins */
-.k-seg-wrap{display:inline-flex;max-width:100%;vertical-align:middle}
+.k-seg-wrap{position:relative;z-index:1;display:inline-flex;max-width:100%;vertical-align:middle}
 .k-seg-wrap.fill{display:flex;width:100%}
 .k-seg-scroll{display:flex;flex:0 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;padding-block:8px;margin-block:-8px}
 .k-seg-scroll::-webkit-scrollbar{display:none}
 .k-seg-wrap.fill .k-seg-scroll{flex:1 1 auto}
 .k-seg{position:relative;display:inline-flex;align-items:stretch;flex:none;padding:3px;border-radius:var(--r-pill);background:var(--ink2-onLight-08);isolation:isolate}
-.k-seg-opt{position:relative;z-index:1;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;height:30px;padding:0 14px;border:0;border-radius:var(--r-pill);background:none;color:var(--cream-m);font-family:var(--sans);font-weight:600;font-size:13px;line-height:1;white-space:nowrap;cursor:pointer;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;transition:color .2s var(--ease),background-color .2s var(--ease)}
-.k-seg-opt::after{content:"";position:absolute;inset:-7px 0}
+.k-seg-opt{position:relative;z-index:1;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;height:30px;padding:0 14px;border:0;border-radius:var(--r-pill);background:none;color:var(--cream-m);font-family:var(--sans);font-weight:600;font-size:13px;line-height:1;white-space:nowrap;cursor:pointer;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;transition:color .2s var(--ease),background-color .2s var(--ease)}
+.k-seg-opt::after{content:"";position:absolute;left:0;right:0;top:50%;height:max(100%,44px);transform:translateY(-50%)}
 .k-seg-opt.on{background:var(--gold2);color:var(--char)}
 .k-seg[data-thumb] .k-seg-opt.on{background:transparent}
 .k-seg-opt:focus-visible{outline:2px solid var(--gold2);outline-offset:1px}
@@ -5896,14 +5881,13 @@ button.mytask-main{-webkit-appearance:none;appearance:none;background:none;borde
 .k-seg:not([data-thumb]) .k-seg-thumb{display:none}
 .k-seg-n{font-weight:700;font-variant-numeric:tabular-nums;opacity:.72}
 .k-seg.sm .k-seg-opt{height:22px;padding:0 10px;font-size:12px}
-.k-seg.sm .k-seg-opt::after{inset:-11px 0}
 .k-seg.lg .k-seg-opt{height:44px;min-width:52px;padding:0 18px;font-size:17px}
 .k-seg.fill{display:flex;flex:1 0 auto;min-width:100%}
 .k-seg.fill .k-seg-opt{flex:1 1 0;min-width:max-content}
 @media (prefers-reduced-motion:reduce){.k-seg-thumb,.k-seg-opt{transition:none}}
 /* icon button: no words on it, its name is its aria-label */
 .k-icon-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;padding:0;border:0;border-radius:var(--r-pill);background:var(--ink2-onLight-08);color:var(--cream);font-family:var(--sans);font-weight:600;font-size:15px;line-height:1;cursor:pointer;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;transition:background-color .15s var(--ease),transform .12s var(--ease)}
-.k-icon-btn::after{content:"";position:absolute;inset:-4px}
+.k-icon-btn::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
 .k-icon-btn .k-ic,.k-icon-btn>svg{width:18px;height:18px}
 .k-icon-btn:active{transform:scale(.94);background:var(--ink-onLight-16)}
 .k-icon-btn:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
@@ -5918,7 +5902,7 @@ button.mytask-main{-webkit-appearance:none;appearance:none;background:none;borde
 .k-icon-btn.on{background:var(--gold2);color:var(--char)}
 .k-icon-btn.pri{background:var(--red);color:#fff}
 [data-surface="console"] .k-icon-btn.pri{background:var(--gold);color:var(--char2)}
-.k-icon-btn.glass{background:color-mix(in srgb, #000 45%, transparent);color:var(--brand-cream);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.k-icon-btn.glass{width:44px;height:44px;background:color-mix(in srgb, #000 45%, transparent);color:var(--brand-cream);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .k-icon-btn:is(.on,.pri,.glass):active{opacity:.75}
 .k-icon-btn.lg{width:var(--btn-h);height:var(--btn-h)}
 .k-icon-btn.lg .k-ic,.k-icon-btn.lg>svg{width:22px;height:22px}
@@ -5946,6 +5930,11 @@ button.k-switch::after{content:"";position:absolute;inset:-7px -2px}
 /* inside a control (a tab's count) it is smaller; .crit is the count that must be loud (bookings waiting = money waiting) */
 .k-count.sm{min-width:18px;height:18px;padding:0 5px;font-size:11px}
 .k-count.crit{background:var(--red);color:#fff}
+.k-live{display:inline-flex;align-items:center;gap:0;flex:none;font-family:var(--sans);font-weight:600;font-size:12px;line-height:1;color:var(--tone-ok);white-space:nowrap;vertical-align:middle}
+.k-live .livedot{margin-right:6px}
+.k-live.dot .livedot{margin-right:0}
+.k-stale{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--sp-tight);margin:0 0 var(--sp-group);padding:10px 12px;border-radius:var(--r-2xl);background:color-mix(in srgb, var(--brand-gold) 12%, transparent);color:var(--cream)}
+.k-stale-t{font-family:var(--sans);font-size:13px;line-height:1.3}
 /* chip (2026-10-09, the chip round: redesign 7's second half) — a choice: a filter, a view, a toggle, a
    suggestion; or a small action on a customer's row, as the App Store's GET is. 36pt with subheadline words,
    .sm 28pt with footnote words where a row is dense; 44 to the thumb either way. At rest a wash of the
@@ -5954,8 +5943,8 @@ button.k-switch::after{content:"";position:absolute;inset:-7px -2px}
    stage, with .hue); .warn and .crit ink the chip at rest too (the filter of what is critical). .pri is a customer
    row's one filled action. A chip that is not a button (a row's "Open", when the row is the button) draws
    the same and does not press. */
-.k-chip{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;min-width:0;min-height:36px;padding:6px 14px;border:0;border-radius:var(--r-pill);background:color-mix(in srgb, var(--cream) 8%, transparent);color:var(--cream);font-family:var(--sans);font-weight:600;font-size:15px;line-height:1.2;letter-spacing:normal;text-transform:none;text-decoration:none;text-align:center;white-space:nowrap;vertical-align:middle;cursor:pointer;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;transition:background-color .15s var(--ease),color .15s var(--ease),transform .12s var(--ease)}
-.k-chip::after{content:"";position:absolute;inset:-4px 0}
+.k-chip{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;min-width:44px;min-height:36px;padding:6px 14px;border:0;border-radius:var(--r-pill);background:color-mix(in srgb, var(--cream) 8%, transparent);color:var(--cream);font-family:var(--sans);font-weight:600;font-size:15px;line-height:1.2;letter-spacing:normal;text-transform:none;text-decoration:none;text-align:center;white-space:nowrap;vertical-align:middle;cursor:pointer;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;transition:background-color .15s var(--ease),color .15s var(--ease),transform .12s var(--ease)}
+.k-chip::after{content:"";position:absolute;left:0;right:0;top:50%;height:max(100%,44px);transform:translateY(-50%)}
 .k-chip .k-ic,.k-chip>svg{width:16px;height:16px}
 .k-chip b{font-weight:700;font-variant-numeric:tabular-nums}
 .k-chip.on{background:var(--k-tone,var(--gold2));color:var(--k-on,var(--char))}
@@ -5973,12 +5962,11 @@ button.k-switch::after{content:"";position:absolute;inset:-7px -2px}
 .k-chip:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
 @media (hover:hover){:is(button,a).k-chip:not(.on,.pri,:disabled):hover{background:color-mix(in srgb, var(--cream) 12%, transparent)}}
 .k-chip.sm{min-height:28px;padding:4px 11px;gap:4px;font-size:13px}
-.k-chip.sm::after{inset:-8px 0}
 .k-chip.sm .k-ic,.k-chip.sm>svg{width:13px;height:13px}
 @media (prefers-reduced-motion:reduce){.k-chip{transition:none}}
 /* a person on a chip (a task's assignee): their initial on a gold disc at the chip's start */
 .k-av{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;margin-left:-10px;border-radius:50%;background:var(--gold2);color:var(--char);font-family:var(--display);font-size:12px;line-height:1}
-.k-chips{display:flex;flex-wrap:wrap;gap:8px}
+.k-chips{display:flex;flex-wrap:wrap;gap:8px;padding-block:4px}
 /* wrapped small chips: their 44 reach meets, never overlaps (R6) */
 .k-chips:has(> .k-chip.sm),.orderbar-eta:has(> .k-chip.sm){row-gap:16px}
 /* tag (2026-10-09, the chip round) — a status or a label, never a control: 22pt with 11pt mono capitals, the
@@ -6878,6 +6866,9 @@ z-index:5;width:100%;display:flex;align-items:center;justify-content:space-betwe
 .app.crew-day{color-scheme:light}
 
 /* 2. THE BASE CONTROL. One class's weight (above): the field every form in the app draws. */
+/* 44pt to the thumb (DUO 47): a disclosure's summary and a slider, at the base, under any component's own */
+.app summary{min-height:44px}
+.app input[type="range"]{min-height:44px}
 .app :where(select),.app :where(input:not([type="checkbox"]):not([type="radio"])),.app :where(textarea){
   background-color:var(--bg,#0d0b08);border:1px solid var(--line);border-radius:9px;
   padding:10px 12px;color:var(--cream);font-family:var(--sans);font-size:16px;line-height:1.2;
@@ -7188,7 +7179,7 @@ z-index:5;width:100%;display:flex;align-items:center;justify-content:space-betwe
    component and inline wins, so the left bar survives this and the other three sides go. */
 /* .cal-list .cal-lrow, three classes: .app.crew-day .cc-chip is three too and would otherwise
    win on source order and put its grey fill back. */
-.cal-list .cal-lrow .cc-chip{border-color:transparent;background:transparent;padding:4px 6px 4px 9px;min-height:30px;font-size:15px}
+.cal-list .cal-lrow .cc-chip{border-color:transparent;background:transparent;padding:4px 6px 4px 9px;min-height:44px;font-size:15px}
 .cal-lrow .cc-title{font-size:15px;white-space:normal;line-height:1.3}
 .cal-lrow .cc-sub{font-size:13px;white-space:normal}
 .cal-lrow .cc-chip.two{min-height:40px}
@@ -7294,6 +7285,6 @@ html[data-less-glass] :is(.cmdk-scrim,.qd-scrim){-webkit-backdrop-filter:none;ba
 
 
 /* R49 (WCAG 2.5.8): small word-buttons reach 24px past their look, as .k-seg-opt::after does */
-.spb-bud,.pbd-group-t,.rhythm-last,.rec-link,.st-discuss,.sc-view-live{position:relative}
-.spb-bud::after,.pbd-group-t::after,.rhythm-last::after,.rec-link::after,.st-discuss::after,.sc-view-live::after{content:"";position:absolute;inset:-8px -4px}
+.spb-bud,.pbd-group-t,.rhythm-last,.rec-link,.st-discuss,.sc-view-live,.pbd-check,.spb-item-x,.spb-item-del,.crm-tier-l{position:relative}
+.spb-bud::after,.pbd-group-t::after,.rhythm-last::after,.rec-link::after,.st-discuss::after,.sc-view-live::after,.pbd-check::after,.spb-item-x::after,.spb-item-del::after,.crm-tier-l::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
 .k-bd[role=button]{align-self:stretch;display:flex;flex-direction:column;justify-content:center;min-height:44px}
