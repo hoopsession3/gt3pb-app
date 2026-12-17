@@ -110,5 +110,19 @@ export async function seedConsoleWorld(db) {
                                           ('claim', '"Non-toxic finish"', null, 'supplier', 'https://shop.example/bench', 'Fixture listing'),
                                           ('h_in', '18', 'in', 'manufacturer', 'https://maker.example/bench', 'Fixture spec page')) as f(field, value, unit, cls, ref, title)
      where m.name = 'Fixture bench'`, [T1]);
+  // DUO (2026-12-16): events for Readiness — one STILL FLAGGED LIVE weeks after its only day (production had one: dated
+  // 2026-11-20, plan_days 1, is_live true on 2026-12-16), one this week with open and critical tasks, one later spanning
+  // two days. The stale one must never read as live anywhere, and offers its owner "End event". A test world's.
+  const evs = await run("events", `insert into public.events (title, day, start_time, location_text, plan_days, is_live, stage, sort, tenant_id)
+    values ('Holiday Market Pop-up', current_date - 26, '10:00', 'Fixture Commons, Greenville', 1, true, 'confirmed', 1, $1),
+           ('Winter Run 5K — Finish Line Bar', current_date + 3, '07:30', 'Fixture Park, Greenville', 1, false, 'confirmed', 2, $1),
+           ('Spring Gym Takeover Weekend', current_date + 20, '09:00', 'Fixture Strength Club', 2, false, 'prep', 3, $1)
+    returning id, title`, [T1]);
+  for (const [i, ev] of (evs.rows ?? []).entries()) {
+    const tasks = [["Load the nitro kegs", i !== 1, true], ["Pack cups and lids", true, false], ["Confirm power at the site", false, i === 1], ["Print the menu board", false, false]];
+    for (const [label, done, critical] of tasks) {
+      await run(`task ${label}`, `insert into public.event_tasks (event_id, label, done, critical, tenant_id) values ($1, $2, $3, $4, $5)`, [ev.id, label, done, critical, T1]);
+    }
+  }
   return notes;
 }
