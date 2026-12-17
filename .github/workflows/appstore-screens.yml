@@ -29,7 +29,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   screens:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # the image CI uses; Playwright has no Chromium build for ubuntu-latest (26.04) yet
     timeout-minutes: 40
     env:
       NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
