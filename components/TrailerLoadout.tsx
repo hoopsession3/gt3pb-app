@@ -17,6 +17,7 @@ import Button from "./Button";
 import { wrote } from "@/lib/wrote";
 import { useChanged } from "@/lib/useChanged";
 import { failureWords } from "@/lib/failureWords";
+import { eventIsLiveNow } from "@/lib/eventLive";
 
 // What the load-out agent and the vehicle lookup answer (R16: typed, not any) — read as the screens below read them.
 type LoadPlan = { summary?: string; zones?: { zone: string; items?: string[]; note?: string }[]; at_risk?: { item: string; issue?: string; fix: string }[]; stacking?: string[]; load_order?: string[] };
@@ -30,7 +31,7 @@ const ZONE_LABEL: Record<string, string> = { nose: "Nose (front)", axle: "Over a
 // `lockTo` embeds the load-out inside an event/stop's prep hub, scoped to that owner (no picker).
 // Fetch state via useAsyncData — before, a failed trailer_profile fetch left `tp` null and the WHOLE
 // component silently rendered nothing (not even an empty state) — now a failed load is a real error.
-type EvRow = { id: string; title: string; is_live?: boolean; day?: string | null };
+type EvRow = { id: string; title: string; is_live?: boolean; day?: string | null; plan_days?: number | null; start_time?: string | null };
 type StopRow = { id: string; name: string; starts_at?: string | null };
 type Board = { tp: TrailerProfile | null; assets: AssetDim[]; events: EvRow[]; stops: StopRow[] };
 
@@ -61,7 +62,7 @@ export default function TrailerLoadout({ lockTo }: { lockTo?: { kind: "event" | 
     // Real events + truck stops (not archived test data); follow the live event, else the next
     // upcoming across both, else the first thing on the books — the loadout works for either owner.
     const [e, s] = await Promise.all([
-      supabase.from("events").select("id,title,is_live,day,sort").is("archived_at", null).order("day", { ascending: true, nullsFirst: false }).order("sort"),
+      supabase.from("events").select("id,title,is_live,day,plan_days,start_time,sort").is("archived_at", null).order("day", { ascending: true, nullsFirst: false }).order("sort"),
       supabase.from("stops").select("id,name,starts_at,sort").is("archived_at", null).order("starts_at", { ascending: true, nullsFirst: false }).order("sort"),
     ]);
     if (e.error) throw new Error(e.error.message);
@@ -86,15 +87,16 @@ export default function TrailerLoadout({ lockTo }: { lockTo?: { kind: "event" | 
   } else if (boardNew && board.data) {
     const today = localToday(); // crew-facing "upcoming" — the operator's wall-clock day
     const kept = sel && (events.some((e) => `e:${e.id}` === sel) || stops.some((s) => `s:${s.id}` === sel)); // keep pick
-    const live = events.find((e) => e.is_live);
+    const live = events.find((e) => eventIsLiveNow(e));
     const up = events.find((e) => e.day && e.day >= today);
     const next = kept ? sel : live ? `e:${live.id}` : up ? `e:${up.id}` : events[0] ? `e:${events[0].id}` : stops[0] ? `s:${stops[0].id}` : null;
     if (next !== sel) setSel(next);
   }
 
   const targets = useMemo(() => lockTo ? [] : [
-    ...events.map((e) => ({ key: `e:${e.id}`, label: `🎪 ${e.title}` })),
-    ...stops.map((s) => ({ key: `s:${s.id}`, label: `🚚 ${s.name}` })),
+    // Grouped, not prefixed (DUO 2026-12-16): an emoji before every name cut a long event's off on an iPhone SE.
+    ...events.map((e) => ({ key: `e:${e.id}`, label: e.title, group: "Events" })),
+    ...stops.map((s) => ({ key: `s:${s.id}`, label: s.name, group: "Stops" })),
   ], [events, stops, lockTo]);
 
   // Pack labels + rig for the SELECTED event/stop drive the loadout weight + space. Separate,
@@ -190,7 +192,9 @@ export default function TrailerLoadout({ lockTo }: { lockTo?: { kind: "event" | 
             <SectionHeader label="Load-out & tow plan" />
             {!lockTo && targets.length > 0 && (
               <select className="tl-evsel" value={sel ?? ""} onChange={(e) => setSel(e.target.value || null)} aria-label="Event or stop for this load-out">
-                {targets.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+                {(["Events", "Stops"] as const).map((g) => targets.some((t) => t.group === g) && (
+                  <optgroup key={g} label={g}>{targets.filter((t) => t.group === g).map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</optgroup>
+                ))}
               </select>
             )}
 
@@ -352,20 +356,20 @@ function LoadMap({ lo }: { lo: Loadout }) {
       <line x1="236" y1="46" x2="236" y2="110" stroke="#2a2219" strokeDasharray="3 3" />
       <rect x="200" y="37" width="20" height="6" rx="2" fill="#a97c3f" />
       <rect x="200" y="113" width="20" height="6" rx="2" fill="#a97c3f" />
-      <text x="110" y="34" textAnchor="middle" style={{ fill: "var(--cream-m)", fontFamily: "var(--mono)", fontSize: 9, letterSpacing: 0.5 }}>NOSE</text>
-      <text x="193" y="34" textAnchor="middle" style={{ fill: "var(--cream-m)", fontFamily: "var(--mono)", fontSize: 9, letterSpacing: 0.5 }}>OVER AXLE</text>
-      <text x="278" y="34" textAnchor="middle" style={{ fill: "var(--cream-m)", fontFamily: "var(--mono)", fontSize: 9, letterSpacing: 0.5 }}>TAIL</text>
+      <text x="110" y="34" textAnchor="middle" style={{ fill: "var(--cream-m)", fontFamily: "var(--mono)", fontSize: 11, letterSpacing: 0.3 }}>NOSE</text>
+      <text x="193" y="34" textAnchor="middle" style={{ fill: "var(--cream-m)", fontFamily: "var(--mono)", fontSize: 11, letterSpacing: 0.3 }}>OVER AXLE</text>
+      <text x="278" y="34" textAnchor="middle" style={{ fill: "var(--cream-m)", fontFamily: "var(--mono)", fontSize: 11, letterSpacing: 0.3 }}>TAIL</text>
       <text x="110" y="82" textAnchor="middle" style={{ fill: "#f5f1e8", fontFamily: "var(--sans)", fontSize: 13, fontWeight: 600 }}>{lo.items.filter(i => i.zone === "nose").reduce((s, i) => s + i.lb, 0)}</text>
       <text x="193" y="82" textAnchor="middle" style={{ fill: "#f5f1e8", fontFamily: "var(--sans)", fontSize: 13, fontWeight: 600 }}>{lo.items.filter(i => i.zone === "axle").reduce((s, i) => s + i.lb, 0)}</text>
       <text x="278" y="82" textAnchor="middle" style={{ fill: "#f5f1e8", fontFamily: "var(--sans)", fontSize: 13, fontWeight: 600 }}>{lo.items.filter(i => i.zone === "tail").reduce((s, i) => s + i.lb, 0)}</text>
-      <text x="110" y="98" textAnchor="middle" style={{ fill: "#9b9284", fontFamily: "var(--sans)", fontSize: 9 }}>lb</text>
-      <text x="193" y="98" textAnchor="middle" style={{ fill: "#9b9284", fontFamily: "var(--sans)", fontSize: 9 }}>lb</text>
-      <text x="278" y="98" textAnchor="middle" style={{ fill: "#9b9284", fontFamily: "var(--sans)", fontSize: 9 }}>lb</text>
+      <text x="110" y="98" textAnchor="middle" style={{ fill: "#9b9284", fontFamily: "var(--sans)", fontSize: 11 }}>lb</text>
+      <text x="193" y="98" textAnchor="middle" style={{ fill: "#9b9284", fontFamily: "var(--sans)", fontSize: 11 }}>lb</text>
+      <text x="278" y="98" textAnchor="middle" style={{ fill: "#9b9284", fontFamily: "var(--sans)", fontSize: 11 }}>lb</text>
       <rect x="70" y="156" width="250" height="8" rx="4" fill="#241a12" />
       <rect x={gx(10)} y="156" width={gx(15) - gx(10)} height="8" rx="4" fill="#2f5d4f" />
       <rect x={mark - 1.5} y="151" width="3" height="18" rx="1.5" fill={inRange ? "#c8a661" : "#b82420"} />
-      <text x="70" y="146" style={{ fill: "var(--cream-m)", fontFamily: "var(--mono)", fontSize: 9 }}>TONGUE {lo.tonguePct}% · target 10–15%</text>
-      <text x="320" y="182" textAnchor="end" style={{ fill: "var(--cream-m)", fontFamily: "var(--sans)", fontSize: 9 }}>≈ {lo.tongueLb} lb on the hitch</text>
+      <text x="70" y="146" style={{ fill: "var(--cream-m)", fontFamily: "var(--mono)", fontSize: 11 }}>TONGUE {lo.tonguePct}% · target 10–15%</text>
+      <text x="320" y="182" textAnchor="end" style={{ fill: "var(--cream-m)", fontFamily: "var(--sans)", fontSize: 11 }}>≈ {lo.tongueLb} lb on the hitch</text>
     </svg>
   );
 }
