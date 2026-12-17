@@ -7,7 +7,6 @@ import { squareSignatureOk } from "@/lib/webhookSignature";
 import { route } from "@/lib/apiRoute";
 import { errorMessage } from "@/lib/errorMessage";
 import { eventForSale, squarePaidAt, isMissingFunction, FOUNDING_TENANT, type LiveEventLike } from "@/lib/eventLive";
-import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs"; // needs node crypto + raw body
 
@@ -212,8 +211,9 @@ async function post(req: Request) {
         // rule, so no writer can file a sale differently). Before 0482, the app's twin of the rule (lib/eventLive
         // eventForSale) decides, with the same inputs — scripts/db.eventwindow.test.mjs fails if the two ever disagree.
         const paidAt = squarePaidAt(p);
-        // Untyped on purpose: record_square_sale arrives with held 0482, so it is not in lib/database.types until applied.
-        const viaDb = await (supabaseAdmin as unknown as SupabaseClient).rpc("record_square_sale", { p_payment_id: p.id, p_amount_cents: amount, p_paid_at: paidAt });
+        // Typed like every call (R31): lib/database.types is written from the migrations, held 0482 among them. Until 0482
+        // is applied the function is missing in production, which isMissingFunction reads as "use the app's twin".
+        const viaDb = await supabaseAdmin.rpc("record_square_sale", { p_payment_id: p.id, p_amount_cents: amount, p_paid_at: paidAt });
         if (!viaDb.error) err = null;
         else if (!isMissingFunction(viaDb.error)) err = viaDb.error;
         else {
