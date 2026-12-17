@@ -333,7 +333,7 @@ export default function TrailerLoadout({ lockTo }: { lockTo?: { kind: "event" | 
             <div className="tl-ck">
               <div className="tl-ck-h">Tow &amp; tire check — before every roll</div>
               {towChecklist(tp).map((s, i) => (
-                <label key={i} className="tl-ck-item"><input type="checkbox" /><span>{s}</span></label>
+                <label key={i} className="tl-ck-item min-h-11"><input type="checkbox" /><span>{s}</span></label>
               ))}
             </div>
           </div>
