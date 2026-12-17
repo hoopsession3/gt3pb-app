@@ -18,6 +18,14 @@ import Link from "next/link";
 //   Segmented, IconButton — the kit's controls, in
 //                 components/controls.tsx (a file of their own so
 //                 a page that shows none carries none of their code)
+//   LiveBadge     THE live indicator (2026-12-16): the breathing
+//                 green dot (.livedot, rule 21) and the word "Live".
+//                 Nothing else says live — no "LIVE" count, no red
+//                 tag, no emoji (css.audit ONE LIVE). Whether a thing
+//                 IS live is lib/eventLive's question, never a column.
+//   MetricStrip   (components/CrewKpis' KpiStrip) one compact row of
+//                 numbers: the value at 22, its words under it, up to
+//                 four across a phone — never a 2×2 wall of cards.
 // Pills are the kit's too (2026-10-07): .k-count beside words,
 // .k-badge on an icon — app/globals.css "PILLS, ONE KIT".
 // Buttons are CSS-only tiers: btn-pri (max ONE per screen),
@@ -116,7 +124,7 @@ export function InfoRow({ lead, leadSub, name, nameExtra, sub, meta, trailing, l
         <div className="k-lead">{lead}{leadSub && <b>{leadSub}</b>}</div>
       )}
       <div className="k-bd" {...bodyProps}>
-        <div className="k-nm">{name}{live && <span className="k-tag ok">Live</span>}{nameExtra}</div>
+        <div className="k-nm">{name}{live && <LiveBadge />}{nameExtra}</div>
         {sub && <div className="k-rsub">{sub}</div>}
         {meta && <div className="k-meta">{meta}</div>}
       </div>
@@ -144,5 +152,18 @@ export function ClosingBeat() {
           name for where it came from (lib/appHistory). */}
       <div className="k-legal"><Link href="/privacy">Privacy</Link><span aria-hidden> · </span><Link href="/terms">Terms</Link></div>
     </div>
+  );
+}
+
+// THE LIVE INDICATOR — one, everywhere (2026-12-16, the readiness round). The readiness screen said live three ways at
+// once (a red "LIVE" count by the title, a red dot-and-word tag on the card, "· LIVE" in the task line) and the kit a
+// fourth (a green mono tag in InfoRow). It is this now: the breathing dot and the word. `dot` alone, where a row has no
+// room for the word, keeps the word for a screen reader.
+export function LiveBadge({ dot = false, label = "Live" }: { dot?: boolean; label?: string }) {
+  return (
+    <span className={`k-live${dot ? " dot" : ""}`} data-live>
+      <span className="livedot" aria-hidden />
+      {dot ? <span className="sr-only">{label}</span> : label}
+    </span>
   );
 }
