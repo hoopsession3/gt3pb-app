@@ -4,7 +4,9 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { Children, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useAppStable } from "@/components/AppProvider";
-import { SectionHeader, InfoRow, Columns, Column } from "@/components/kit";
+import { SectionHeader, InfoRow, Columns, Column, LiveBadge } from "@/components/kit";
+import EndEventLine from "@/components/crew/EndEventLine";
+import VisionDoors from "@/components/VisionDoors";
 import FoldCard from "@/components/crew/FoldCard";
 import { Segmented, IconButton, tabPanel } from "@/components/controls";
 import { BackButton } from "@/components/BackButton";
@@ -16,6 +18,8 @@ import { normalizeCategory, alertWhen, type AlertCategory } from "@/lib/alertKin
 import { useMyAlerts, type MyFlag } from "@/lib/useMyAlerts";
 import { localToday, etToday, relativeDay, ageLabel, evDate, evTime } from "@/lib/dates";
 import { prepBucket } from "@/lib/readiness";
+import { eventIsLiveNow, eventIsStaleLive, eventEndedWords, eventLiveState, eventOpensWords } from "@/lib/eventLive";
+import { isStopPast } from "@/lib/road";
 import { OPEN_PANEL_EVENT, scrollToAnchor } from "@/lib/anchors";
 import { readParam, dropParam } from "@/lib/urlParam";
 import { panelHome } from "@/lib/panelHome";
@@ -1280,7 +1284,7 @@ function MyTasks({ userId, anchor = true }: { userId: string | null; anchor?: bo
   // Priority: critical first, then overdue, then important (warn), then tasks on a LIVE event, then by date.
   const nowIso = new Date().toISOString();
   const isOver = (t: MyTaskRow) => !!t.due_at && t.due_at < nowIso;
-  const score = (t: MyTaskRow) => (t.critical ? 0 : isOver(t) ? 1 : t.warn ? 2 : t.events?.is_live ? 3 : 4);
+  const score = (t: MyTaskRow) => (t.critical ? 0 : isOver(t) ? 1 : t.warn ? 2 : eventIsLiveNow(t.events) ? 3 : 4);
   const sorted = [...tasks].sort((a, b) => score(a) - score(b) || (a.due_at ?? a.events?.day ?? "9999").localeCompare(b.due_at ?? b.events?.day ?? "9999"));
   const crit = tasks.filter((t) => t.critical).length;
   const over = tasks.filter(isOver).length;
@@ -1316,7 +1320,7 @@ function MyTasks({ userId, anchor = true }: { userId: string | null; anchor?: bo
           </button>
           <button type="button" className="mytask-main" onClick={() => openTask(t.id, t.source === "todo" ? "todo" : "event")} aria-label={`Open task: ${t.label}`}>
             <span className="mytask-label">{t.label}</span>
-            <span className="mytask-ev">{t.source === "todo" ? `To-do${t.category ? ` · ${t.category}` : ""}` : t.meeting_notes ? `Follow-up · ${t.meeting_notes.title ?? "Meeting"}` : t.goals ? `Goal · ${t.goals.title ?? "Goal"}` : `${t.events?.title ?? "Event"}${t.events?.is_live ? " · LIVE" : t.events?.day ? ` · ${whenBucket(t.events.day).label}` : ""}`}{t.due_at ? ` · due ${dueLabel(t.due_at)}` : ""}</span>
+            <span className="mytask-ev">{t.source === "todo" ? `To-do${t.category ? ` · ${t.category}` : ""}` : t.meeting_notes ? `Follow-up · ${t.meeting_notes.title ?? "Meeting"}` : t.goals ? `Goal · ${t.goals.title ?? "Goal"}` : `${t.events?.title ?? "Event"}${eventIsLiveNow(t.events) ? " · Live" : t.events?.day ? ` · ${whenBucket(t.events.day).label}` : ""}`}{t.due_at ? ` · due ${dueLabel(t.due_at)}` : ""}</span>
           </button>
           {isOver(t) ? <span className="mytask-pri over">Overdue</span> : t.critical ? <span className="mytask-pri crit">Critical</span> : t.warn ? <span className="mytask-pri warn">Important</span> : null}
         </div>
@@ -1371,7 +1375,7 @@ function NotesForTarget({ ownerCol, ownerId }: { ownerCol: "event_id" | "stop_id
   );
 }
 
-function PrepCard({ title, when, location, live, r, onOpen }: { title: string; when: string; location: string | null; live: boolean; r: Readiness; onOpen: () => void }) {
+function PrepCard({ title, when, location, live, ended = null, r, onOpen }: { title: string; when: string; location: string | null; live: boolean; ended?: string | null; r: Readiness; onOpen: () => void }) {
   const status = r.total === 0 ? "Not started" : r.done === r.total ? "✓ Ready to roll" : `Loaded ${r.done}/${r.total}`;
   const cls = r.total === 0 ? "none" : r.done === r.total ? "ok" : r.crit ? "miss" : "mid";
   const pct = r.total ? Math.round((r.done / r.total) * 100) : 0;
@@ -1379,7 +1383,8 @@ function PrepCard({ title, when, location, live, r, onOpen }: { title: string; w
     <button className={`prep-card${live ? " live" : ""}`} onClick={onOpen} aria-label={`Prep ${title} — ${status}`}>
       <div className="prep-card-top">
         <span className="prep-card-when">{when || "—"}</span>
-        {live && <span className="prep-card-livetag"><Icon name="dot" /> Live</span>}
+        {live && <LiveBadge />}
+        {ended && <span className="k-count soon">{ended}</span>}
       </div>
       <div className="prep-card-title">{title}</div>
       {location && <div className="prep-card-loc">{location}</div>}
@@ -1613,7 +1618,7 @@ function EventPrep({ sel, setSel }: { sel: PrepTarget | null; setSel: Dispatch<S
   useEffect(() => {
     if (!prepState.data || autoOpened.current) return;
     autoOpened.current = true;
-    const live = prepState.data.events.find((e) => e.is_live);
+    const live = prepState.data.events.find((e) => eventIsLiveNow(e));   // never a stale switch (lib/eventLive)
     setSelected((prev) => prev ?? (live ? { kind: "event", id: live.id } : null));
   }, [prepState.data]);
   useEffect(() => {
@@ -1646,7 +1651,8 @@ function EventPrep({ sel, setSel }: { sel: PrepTarget | null; setSel: Dispatch<S
         this list died 2026-07-30 — it restated the exact target cards below it and Live Ops' own
         live status. Ryan: "feels unnecessary and like it's in other sections. Redundant.") */}
     <div className="adm-sec adm-prep">
-      <div className="flex justify-end"><button className="btn-ter" onClick={() => setSheet(true)} aria-haspopup="dialog">View ⌄</button></div>
+      {/* The group's heading carries its one control (2026-12-16): "View ⌄" stood on a row of its own under it. */}
+      <SectionHeader label="Event prep · by stop" right={<button type="button" className="btn-ter" onClick={() => setSheet(true)} aria-haspopup="dialog">View ⌄</button>} />
       <AsyncSection
         state={prepState}
         isEmpty={(d) => d.events.length === 0 && d.stops.length === 0}
@@ -1666,16 +1672,22 @@ function EventPrep({ sel, setSel }: { sel: PrepTarget | null; setSel: Dispatch<S
           const cmp = (a: EventRow, b: EventRow) => (a.day ?? "9999").localeCompare(b.day ?? "9999") || a.sort - b.sort;
           for (const g of groups) g.items.sort(cmp);
           if (dir === "desc") { groups.reverse(); for (const g of groups) g.items.reverse(); }
+          const stopsAhead = d.stops.filter((s) => s.id === d.liveStopId || !isStopPast((s as { starts_at?: string | null }).starts_at));
+          const stopsPast = d.stops.filter((s) => !stopsAhead.includes(s));
+          const stopCard = (s: Stop) => (
+            <PrepCard key={s.id} title={s.name} when={s.id === d.liveStopId ? "Live now" : [(s as { starts_at?: string | null }).starts_at ? new Date((s as { starts_at?: string | null }).starts_at as string).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : null, s.when_label].filter(Boolean).join(" · ") || "Unscheduled"} location={s.location_text} live={s.id === d.liveStopId}
+              r={d.ready[s.id] ?? { done: 0, total: 0, crit: 0 }} onOpen={() => setSelected({ kind: "stop", id: s.id })} />
+          );
           return (
             <>
-              {d.stops.length > 0 && (
+              {/* THE PAST GOES LAST (2026-12-16, the readiness round): truck stops were one pile, so June's and July's
+                  open stops led Readiness in December, under "Truck locations", reading "Not started". A stop past its
+                  start (lib/road's rule, Route's) is with the events past their day — last, named for what it is. */}
+              {stopsAhead.length > 0 && (
                 <div className="prep-group">
-                  <div className="prep-group-h">Truck locations <span>{d.stops.length}</span></div>
+                  <div className="prep-group-h">Truck locations <span>{stopsAhead.length}</span></div>
                   <div className="prep-cards">
-                    {d.stops.map((s) => (
-                      <PrepCard key={s.id} title={s.name} when={s.id === d.liveStopId ? "Live now" : [(s as { starts_at?: string | null }).starts_at ? new Date((s as { starts_at?: string | null }).starts_at as string).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : null, s.when_label].filter(Boolean).join(" · ") || "Unscheduled"} location={s.location_text} live={s.id === d.liveStopId}
-                        r={d.ready[s.id] ?? { done: 0, total: 0, crit: 0 }} onOpen={() => setSelected({ kind: "stop", id: s.id })} />
-                    ))}
+                    {stopsAhead.map((s) => stopCard(s))}
                   </div>
                 </div>
               )}
@@ -1685,12 +1697,20 @@ function EventPrep({ sel, setSel }: { sel: PrepTarget | null; setSel: Dispatch<S
                   <div className="prep-group-h">{g.label} <span>{g.items.length}</span></div>
                   <div className="prep-cards">
                     {g.items.map((ev) => (
-                      <PrepCard key={ev.id} title={ev.title} when={[ev.day ? new Date(`${ev.day}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : ev.day_label, ev.start_time].filter(Boolean).join(" · ") || "Unscheduled"} location={ev.location_text} live={!!ev.is_live}
+                      <PrepCard key={ev.id} title={ev.title} when={[ev.day ? new Date(`${ev.day}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : ev.day_label, ev.start_time].filter(Boolean).join(" · ") || "Unscheduled"} location={ev.location_text} live={eventIsLiveNow(ev)} ended={eventIsStaleLive(ev) ? "Left on" : null}
                         r={d.ready[ev.id] ?? { done: 0, total: 0, crit: 0 }} onOpen={() => setSelected({ kind: "event", id: ev.id })} />
                     ))}
                   </div>
                 </div>
               ))}
+              {stopsPast.length > 0 && (
+                <div className="prep-group">
+                  <div className="prep-group-h">Past truck stops · not closed out <span>{stopsPast.length}</span></div>
+                  <div className="prep-cards">
+                    {stopsPast.map((s) => stopCard(s))}
+                  </div>
+                </div>
+              )}
             </>
           );
         }}
@@ -1736,7 +1756,7 @@ function Garage({ events, stops, liveStopId, loaded }: { events: EventRow[]; sto
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const horizon = new Date(today); horizon.setDate(horizon.getDate() + 7);
     const within = (d?: string | null) => { if (!d) return false; const x = new Date(`${d.slice(0, 10)}T12:00:00`); return x >= today && x <= horizon; };
-    return Boolean(liveStopId) || events.some((e) => e.is_live || within(e.day))
+    return Boolean(liveStopId) || events.some((e) => eventIsLiveNow(e) || within(e.day))
       || stops.some((s) => within((s as { starts_at?: string | null }).starts_at));
   }, [events, stops, liveStopId]);
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -1802,6 +1822,9 @@ function PrepDetail({ target, onBack }: { target: { kind: "event" | "stop"; id: 
   const [generating, setGenerating] = useState(false);
   const [assignFor, setAssignFor] = useState<EventTask | null>(null);
   const [showSupplies, setShowSupplies] = useState(false);
+  const [ending, setEnding] = useState(false);
+  // OwnerDetails' rule for when "Complete" shows (from the day itself, or with no date), so the sign-off below knows
+  // whether it is the screen's primary or the second action beside it.
   // Breadcrumb: Readiness › <this target>. Clicking the "Readiness" root steps back to the list.
   useCrumb("prep-detail", name ?? (isEvent ? "Event" : "Location"), onBack);
   // ONE WAY BACK, NAMED FOR WHERE IT GOES (2026-10-11, Ryan: "the bread crumb trail is not flawless"). The detail
@@ -2135,6 +2158,9 @@ function PrepDetail({ target, onBack }: { target: { kind: "event" | "stop"; id: 
   const ownerApproved = approvals.some((a) => staff.find((s) => s.id === a.approver_id)?.role === "owner");
   const ownerIds = staff.filter((s) => s.role === "owner").map((s) => s.id);
   const fullyApproved = ownerApproved && managers.every((m) => approvedIds.has(m.user_id));
+  const targetDay = isEvent ? ev?.day ?? null : stopMeta.day;
+  const targetDone = isEvent ? ev?.stage === "done" : false;
+  const completeLeads = isAdmin && !targetDone && (!targetDay || targetDay <= localToday());
   const approvedCount = (ownerApproved ? 1 : 0) + managers.filter((m) => approvedIds.has(m.user_id)).length;
   const isOwner = roleOf(profile) === "owner";
   const iAmRequired = !!user && (isOwner || managers.some((m) => m.user_id === user.id));
@@ -2169,15 +2195,25 @@ function PrepDetail({ target, onBack }: { target: { kind: "event" | "stop"; id: 
       <header className="desk:hidden mb-3">
         <h1 className="op-head-t">{name}</h1>
         <p className="mt-1.5 flex items-center gap-2 text-footnote text-cream-dim">
-          {isEvent ? "Event" : "Truck stop"}{isEvent && ev?.is_live && <span className="k-count due">LIVE</span>}
+          {isEvent ? "Event" : "Truck stop"}{isEvent && eventIsLiveNow(ev) && <LiveBadge />}
         </p>
       </header>
       <div className="hidden desk:block">
         <SectionHeader label={name ?? "…"} annotation="prep" right={<>
-          {isEvent && ev?.is_live && <span className="k-count due">LIVE</span>}
+          {isEvent && eventIsLiveNow(ev) && <LiveBadge />}
           {!isEvent && <span className="k-count">Truck stop</span>}
         </>} />
       </div>
+      {/* A switch left on past the event's last day: never "Live" — when it ended, and End event (lib/eventLive). */}
+      {isEvent && ev && eventIsStaleLive(ev) && (
+        <EndEventLine e={ev} busy={ending} onEnd={isAdmin ? async () => {
+          setEnding(true);
+          const { error } = await setEventLive(supabase!, target.id, false);
+          setEnding(false);
+          toast(error ? failureWords(error) : "Event ended — sales no longer track to it", error ? "error" : undefined);
+          if (!error) load();
+        } : undefined} />
+      )}
       {/* the title bar (components/TitleBar) names this one, not the section, once its name has scrolled away */}
       <div data-large-title data-title={name} aria-hidden className="h-0" />
       {/* Identity / date / place / status — managed right here, so a stop or event is one screen
@@ -2195,20 +2231,22 @@ function PrepDetail({ target, onBack }: { target: { kind: "event" | "stop"; id: 
             {ready && <span> · ready to roll</span>}
           </div>
           {isAdmin && (
+            // ONE ROW OF TOOLS (2026-12-16, the readiness round): four words-only links in two ragged rows, each with
+            // its own top margin, read as four headings. They are the kit's compact secondary buttons, one row, wrapping.
             <div className="adm-prep-actions">
-              <button className="btn-ter mt-2" onClick={() => generate(true)} disabled={generating}>↻ Regenerate from menu</button>
-              <button className="btn-ter mt-2" onClick={() => setPrepAIOpen(true)}><Icon name="sparkles" /> AI prep list</button>
-              <button className="btn-ter mt-2" onClick={() => setTroubleshootOpen(true)}><Icon name="wrench" /> Troubleshoot</button>
-              <button className="btn-ter mt-2" onClick={() => setShowSupplies(true)}>+ Add supplies</button>
+              <Button kind="secondary" compact onClick={() => generate(true)} disabled={generating}>↻ Regenerate</Button>
+              <Button kind="secondary" compact onClick={() => setPrepAIOpen(true)}><Icon name="sparkles" /> AI prep list</Button>
+              <Button kind="secondary" compact onClick={() => setTroubleshootOpen(true)}><Icon name="wrench" /> Troubleshoot</Button>
+              <Button kind="secondary" compact onClick={() => setShowSupplies(true)}>+ Supplies</Button>
             </div>
           )}
         </>
       ) : isAdmin ? (
         // id: the scoped "No pick list yet" tile lands here — on the buttons that make one.
-        <div className="adm-prep-actions" id="prep-target-start" style={{ flexWrap: "wrap" }}>
-          <Button kind="primary" onClick={() => generate()} disabled={generating}>{generating ? "Generating…" : "Generate pack list from menu"}</Button>
-          <Button kind="secondary" onClick={() => setPrepAIOpen(true)}><Icon name="sparkles" /> AI prep list</Button>
-          <Button kind="secondary" onClick={() => setTroubleshootOpen(true)}><Icon name="wrench" /> Troubleshoot</Button>
+        <div className="adm-prep-actions" id="prep-target-start">
+          <Button kind="primary" compact onClick={() => generate()} disabled={generating}>{generating ? "Generating…" : "Generate pack list from menu"}</Button>
+          <Button kind="secondary" compact onClick={() => setPrepAIOpen(true)}><Icon name="sparkles" /> AI prep list</Button>
+          <Button kind="secondary" compact onClick={() => setTroubleshootOpen(true)}><Icon name="wrench" /> Troubleshoot</Button>
         </div>
       ) : <div id="prep-target-start"><EmptyState title="No pick list yet" /></div>}
       {prepAIOpen && (
@@ -2339,7 +2377,9 @@ function PrepDetail({ target, onBack }: { target: { kind: "event" | "stop"; id: 
             ))}
           </div>
           <div className="adm-approve-actions">
-            {iAmRequired && <Button kind={iApproved ? "secondary" : "primary"} onClick={() => toggleApproval(iApproved)}>{iApproved ? "Withdraw approval" : "Approve prep"}</Button>}
+            {/* ONE PRIMARY A SCREEN (rule 29; 2026-12-16): from its day on, "Complete event" (OwnerDetails) is this screen's
+                primary — the sign-off steps down to secondary beside it. Before its day, the sign-off is the screen's ask. */}
+            {iAmRequired && <Button kind={iApproved || completeLeads ? "secondary" : "primary"} onClick={() => toggleApproval(iApproved)}>{iApproved ? "Withdraw approval" : "Approve prep"}</Button>}
             {isAdmin && !fullyApproved && pendingApprovers.length > 0 && <Button kind="secondary" onClick={() => requestSignoff(pendingApprovers)}>Request sign-off</Button>}
           </div>
           {managers.length === 0 && <div className="h-sub" style={{ marginTop: 6 }}>Tag a crew member <Icon name="star" /> as manager to require their approval too.</div>}
@@ -4036,6 +4076,8 @@ function EventHUD() {
   // undefined = still looking; "error" = could not read it (never shown as "nothing on the calendar")
   const [next, setNext] = useState<NextEvent | null | "error" | undefined>(undefined);
   const [arming, setArming] = useState(false);
+  const [stale, setStale] = useState<EventRow | null>(null);
+  const [ending, setEnding] = useState(false);
   // The takings as last read, and whose (the R20 review): null until a read of them answers — never $0 for "no answer" —
   // and another event's never drawn under this one's title.
   const [stats, setStats] = useState<{ eid: string; totals: EventTotals } | null>(null);
@@ -4046,7 +4088,11 @@ function EventHUD() {
   const read = useLatestRead();
   const load = useCallback(() => read(async () => {
     if (!supabase) return null;
-    const { data: e } = await supabase.from("events").select("*").eq("is_live", true).maybeSingle();
+    const { data: sw } = await supabase.from("events").select("*").eq("is_live", true).maybeSingle();
+    // The switch is on — but is the event live NOW (lib/eventLive)? A switch left on past its last day is not: it is
+    // offered to be ended, and today's event is looked for as if nothing were live.
+    const staleEv = sw && eventIsStaleLive(sw as EventRow) ? (sw as EventRow) : null;
+    const e = staleEv ? null : sw;
     if (!e) {
       // Nothing live: say what IS coming, instead of an empty box. Not archived, not done, today
       // or later on the operator's calendar, soonest first.
@@ -4054,7 +4100,7 @@ function EventHUD() {
         .select("id, title, day, stage, phase, tasks, tasks_open, tasks_critical_open, staff, sales_count, recap")
         .is("archived_at", null).neq("stage", "done").gte("day", localToday())
         .order("day", { ascending: true }).limit(1).maybeSingle();
-      return { live: null, next: nxErr ? ("error" as const) : ((nx as NextEvent | null) ?? null) };
+      return { live: null, stale: staleEv, next: nxErr ? ("error" as const) : ((nx as NextEvent | null) ?? null) };
     }
     const eid = (e as EventRow).id;
     // The takings, added up by the database (R20 — performance F6, 0426 event_totals; lib/eventTotals keeps the rule):
@@ -4066,11 +4112,13 @@ function EventHUD() {
   }, (r) => {
     if (!r) return;
     if (!r.live) {
+      setStale(r.stale ?? null);
       setEv(null);
       setStats(null);
       setNext(r.next);
       return;
     }
+    setStale(null);
     setEv(r.live.ev);
     if (r.live.stats) setStats({ eid: r.live.ev.id, totals: r.live.stats });
   }), [read]);
@@ -4126,7 +4174,27 @@ function EventHUD() {
         </FoldCard>
       );
     }
-    if (next === undefined || next === null || next.day !== localToday()) return null;
+    // A switch left on past the event's last day (lib/eventLive): never this card's live numbers — the event, when it
+    // ended, and End event. Today's event, if there is one, follows it.
+    const endStale = async () => {
+      if (!supabase || !stale || ending) return;
+      setEnding(true);
+      const { error } = await setEventLive(supabase, stale.id, false);
+      setEnding(false);
+      if (error) { toast(failureWords(error, "Couldn't end it"), "error"); return; }
+      toast("Event ended — sales no longer track to it");
+      setStale(null);
+      load();
+    };
+    const staleCard = stale ? (
+      <FoldCard id="hud-stale" title={stale.title?.trim() || "Untitled event"} sub={`${eventEndedWords(stale)} — still switched on`} today={false} label="An event left on">
+        <div className="adm-sec adm-hud">
+          <p className="cp-line">Card sales file against the event that&apos;s switched on. This one is over — end it so they don&apos;t.</p>
+          <EndEventLine e={stale} busy={ending} onEnd={endStale} />
+        </div>
+      </FoldCard>
+    ) : null;
+    if (next === undefined || next === null || next.day !== localToday()) return staleCard;
     const title = next.title?.trim() || "Untitled event";
     const makeLive = async () => {
       if (!supabase || arming) return;
@@ -4138,6 +4206,8 @@ function EventHUD() {
       load();
     };
     return (
+      <>
+      {staleCard}
       <FoldCard id="hud" title={title} sub="Today — not live yet" today label="Today's event">
         <div className="adm-sec adm-hud">
           <p className="cp-line">Card sales only count toward an event while it&apos;s live.</p>
@@ -4147,6 +4217,7 @@ function EventHUD() {
           ]} />
         </div>
       </FoldCard>
+      </>
     );
   }
   const took = stats && stats.eid === ev.id ? stats.totals : null;   // this event's, read — or not yet
@@ -4398,8 +4469,8 @@ const STAGE_COLOR: Record<EventStage, string> = {
   lead: "#9aa0a6", confirmed: "#6fa8dc", prep: "#e0892b", live: "#2bb3a3", done: "#7bbf6a",
 };
 // 0075's column default is 'confirmed', so a row without a known stage reads as the database would.
-const stageOf = (e: { stage?: string | null; is_live?: boolean }): EventStage =>
-  e.is_live ? "live" : isEventStage(e.stage) ? e.stage : "confirmed";
+const stageOf = (e: { stage?: string | null; is_live?: boolean; day?: string | null; plan_days?: number | null }): EventStage =>
+  eventIsLiveNow(e) ? "live" : isEventStage(e.stage) ? e.stage : "confirmed";
 // The list's three piles, in reading order, with the words each is headed by (lib/eventRecord.eventPiles).
 const EVENT_PILES = [["next", "Coming up"], ["unwrapped", "Past · not wrapped"], ["done", "Done"]] as const;
 
@@ -4451,15 +4522,16 @@ function EventCard({ e, today, open, onToggle, onUpdate, onRemove, onSetLive, on
   const tag = dateLine(e.day, today);
   const sub = [evTime(e), placeBesideTitle(e.title, e.location_text)].filter(Boolean).join(" · ");
   const st = stageOf(e);
+  // LIVE IS DERIVED (lib/eventLive): the switch, and the calendar. A switch left on past the event's last day is never
+  // drawn live; the banner offers to end it instead.
+  const liveState = eventLiveState(e), liveNow = liveState === "live", staleLive = eventIsStaleLive(e);
+  const switched = liveState !== "off", early = liveState === "early";
   // go/no-go ROI at a glance — from saved economics, no need to expand
   const proj = useMemo(() => projectEvent(e, econRow ?? DEFAULT_ECON, catalog), [e, econRow, catalog]);
   const showRoi = catalog.length > 0 && proj.revenueCents > 0;
   return (
-    <div className={`ev-card${e.is_live ? " live" : ""}${open ? " open" : ""}`}>
+    <div className={`ev-card${liveNow ? " live" : ""}${open ? " open" : ""}`}>
       <button className="ev-head" onClick={onToggle} aria-expanded={open}>
-        {/* The light is the live flag and nothing else. Off, it was an empty ring on every card —
-            which on a phone reads as a checkbox nobody can tick. */}
-        {e.is_live && <span className="ev-led" />}
         <span className="ev-head-main">
           <span className="ev-tag">{tag}</span>
           <span className="ev-title">{e.title || "Untitled event"}</span>
@@ -4468,7 +4540,10 @@ function EventCard({ e, today, open, onToggle, onUpdate, onRemove, onSetLive, on
           {sub && <span className="ev-sub">{sub}</span>}
         </span>
         <span className="ev-head-badges">
-          <span className="ev-badge stage" style={{ ["--c" as string]: STAGE_COLOR[st] }}>{stageLabel(st)}</span>
+          {/* Live is said once, by the kit's indicator (2026-12-16): it was a pulsing red light before the title AND the
+              stage badge reading "Live" beside it. Every other stage is its badge. */}
+          {st === "live" ? <LiveBadge /> : <span className="ev-badge stage" style={{ ["--c" as string]: STAGE_COLOR[st] }}>{stageLabel(st)}</span>}
+          {staleLive && <span className="k-count soon">Left on</span>}
           {showRoi && <span className={`ev-badge roi${proj.netCents < 0 ? " neg" : ""}`}>ROI {pctInt(proj.roiPct)}%</span>}
           {e.member_only && <span className="ev-badge gold">Members</span>}
           <span className="ev-chev">›</span>
@@ -4483,7 +4558,7 @@ function EventCard({ e, today, open, onToggle, onUpdate, onRemove, onSetLive, on
           <div className="ev-stage" role="group" aria-label="Event stage">
             {EVENT_STAGES.map((k) => {
               const cur = st === k;
-              const settable = !e.is_live && k !== "live"; // Live is driven by the green flag, not a tap
+              const settable = !liveNow && k !== "live"; // Live is driven by the green flag, not a tap
               return (
                 <button key={k} type="button" aria-pressed={cur} disabled={!settable && !cur}
                   className={`k-chip sm hue${cur ? " on" : ""}`} style={{ ["--k-tone" as string]: STAGE_COLOR[k] }}
@@ -4493,11 +4568,17 @@ function EventCard({ e, today, open, onToggle, onUpdate, onRemove, onSetLive, on
           </div>
 
           {/* The one action that matters most gets its own banner — throw the green flag. */}
-          <button className={`ev-golive${e.is_live ? " on" : ""}`} onClick={async () => { if (e.is_live && !(await confirm({ title: "Close this event?", body: "Sales tracking stops and the command-center HUD goes dark.", confirmLabel: "Close event" }))) return; onSetLive(!e.is_live); }}>
+          {staleLive ? (
+            <EndEventLine e={e} onEnd={() => onSetLive(false)} />
+          ) : (
+          // The switch is the switch: on (live, or waiting for its authorized start) turns it off; off turns it on — and
+          // an event with no day can't be switched on (lib/eventLive: an undated event is never live).
+          <button className={`ev-golive${liveNow ? " on" : ""}`} disabled={!switched && !e.day} onClick={async () => { if (switched && !(await confirm({ title: "Close this event?", body: "Sales tracking stops and the command-center HUD goes dark.", confirmLabel: "Close event" }))) return; onSetLive(!switched); }}>
             <span className="ev-golive-dot" />
-            <span>{e.is_live ? "Green flag out — POS & app sales tracking here" : "Throw the green flag — go live"}</span>
-            <span className="ev-golive-state">{e.is_live ? "LIVE" : "OFF"}</span>
+            <span>{liveNow ? "Green flag out — POS & app sales tracking here" : early ? `Switched on — ${eventOpensWords(e).toLowerCase()}` : !e.day ? "Set a date to go live" : "Throw the green flag — go live"}</span>
+            <span className="ev-golive-state">{liveNow ? "Live" : early ? "Waiting" : "Off"}</span>
           </button>
+          )}
 
           {/* Relational link to this event's pack/pick list (lives in Prep) */}
           <button type="button" className={`ev-prep${prep && prep.total > 0 && prep.done === prep.total ? " ok" : prep && prep.crit ? " miss" : ""}`} onClick={() => onOpenPrep(e.id)}>
@@ -4614,7 +4695,7 @@ function EventCard({ e, today, open, onToggle, onUpdate, onRemove, onSetLive, on
           <EventEconomics e={e} econRow={econRow} catalog={catalog} onSave={onSaveEcon} />
 
           <div className="ev-card-foot">
-            <button className="btn-sec btn-sm" onClick={onArchive}>{e.is_live ? "Close & archive" : "Archive event"}</button>
+            <button className="btn-sec btn-sm" onClick={onArchive}>{liveNow || staleLive ? "Close & archive" : "Archive event"}</button>
             <button className="ev-delete" onClick={onRemove}>Delete</button>
           </div>
         </div>
@@ -5939,8 +6020,10 @@ export default function AdminPage() {
           does what tapping its segment again does (Plan, over a list: back to the calendar). */}
       {laneMenu && switcher && (
         <RowMenu title={lane.label} label={`${lane.label} — sections`} onClose={() => setLaneMenu(false)}
-          items={lane.members.map((m: OpSection) => ({ key: m, label: SECTION_LABEL[m], current: m === sec, icon: m === sec ? "check" as const : undefined,
-            run: () => { if (m !== sec) inLane(m); else if (m === "plan" && planOver) setPlanTab("calendar"); } }))} />
+          items={[...lane.members.map((m: OpSection) => ({ key: m, label: SECTION_LABEL[m], current: m === sec, icon: m === sec ? "check" as const : undefined,
+            run: () => { if (m !== sec) inLane(m); else if (m === "plan" && planOver) setPlanTab("calendar"); } })),
+            // The vision is the Business lane's too (2026-12-16): a row in its switch, beside its sections.
+            ...(grp?.id === "business" ? [{ key: "vision", label: "The vision ›", run: () => router.push("/vision") }] : [])]} />
       )}
 
       {/* SWIPE BETWEEN TABS (components/SwipePager, 2026-10-05): a sideways swipe on the section turns
@@ -6089,7 +6172,6 @@ export default function AdminPage() {
               (the cards ARE the glance; live status is Live Ops' job), the stock-check moved home
               to Assets beside the inventory it reads, and Inspection prep — real prep, but
               occasional-use by its own copy — parks at the bottom, collapsed, instead of first. */}
-          {!prepSel && <SectionHeader label="Event prep · by stop" />}
           <EventPrep sel={prepSel} setSel={setPrepSel} />
           </Column>
           <Column>
@@ -6242,6 +6324,10 @@ export default function AdminPage() {
                 are Settings' — one line each, inside it. */}
             <Panel id="pay" title="Get paid" sub="What’s owed to you, chargebacks and refunds"><GetPaid /></Panel>
           </SetList>
+          {/* THE VISION'S DOOR IN BUSINESS (2026-12-16): the roadmap, the plans, the store in 3D, and — for who edits — the
+              library and the Deal Room's links, one tap each (components/VisionDoors, the vision's own addresses). Under Do next, so what needs a
+              person still starts on the first screen of an iPhone SE (the Money audit's order). */}
+          <VisionDoors canEdit={canOf(profile).admin} />
           </Column>
           <Column>
           <SectionHeader label="Reports" />
