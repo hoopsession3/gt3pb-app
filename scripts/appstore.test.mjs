@@ -24,6 +24,11 @@ ok("aud + iss", dec(b).aud === "appstoreconnect-v1" && dec(b).iss === "iss-1");
 ok("life ≤ 20 min", dec(b).exp - dec(b).iat <= 1200);
 ok("signature verifies", createVerify("SHA256").update(`${h}.${b}`).verify({ key: publicKey, dsaEncoding: "ieee-p1363" }, Buffer.from(s, "base64url")));
 ok("missing key refused", throws(() => ascToken({ keyId: "a", issuerId: "b", pem: "" })));
+// the secret as GitHub may hold it: one line, or spaces for line breaks (ios.yml's own repair, here too)
+for (const [name, bent] of [["one line", pem.replace(/\n/g, "")], ["spaces", pem.replace(/\n/g, " ")], ["no headers", pem.replace(/-----[A-Z ]+-----/g, "")], ["CRLF", pem.replace(/\n/g, "\r\n")]]) {
+  const tb = ascToken({ keyId: "KID123", issuerId: "iss-1", pem: bent, now: 1000 }).split(".");
+  ok(`key pasted as ${name} still signs`, createVerify("SHA256").update(`${tb[0]}.${tb[1]}`).verify({ key: publicKey, dsaEncoding: "ieee-p1363" }, Buffer.from(tb[2], "base64url")));
+}
 
 // upload parts: exactly the ranges Apple names
 const buf = Buffer.from("abcdefghij");

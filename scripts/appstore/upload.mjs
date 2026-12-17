@@ -16,7 +16,16 @@ export const EDITABLE_STATES = new Set(["PREPARE_FOR_SUBMISSION", "DEVELOPER_REJ
 const b64url = (b) => Buffer.from(b).toString("base64").replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
 
 // ES256 JWT, 15-minute life (Apple allows at most 20).
-export function ascToken({ keyId, issuerId, pem, now = Math.floor(Date.now() / 1000) }) {
+// The ASC_KEY_P8 secret as it was pasted (line breaks lost, spaces, headers or not) back to a PEM the way ios.yml
+// rebuilds it: keep only the base64 body, fold at 64, wrap in the PKCS#8 headers.
+export function normalizePem(raw) {
+  const body = String(raw || "").replace(/-----(BEGIN|END)[A-Z ]*-----/g, "").replace(/[^A-Za-z0-9+/=]/g, "");
+  if (!body) return "";
+  return `-----BEGIN PRIVATE KEY-----\n${body.match(/.{1,64}/g).join("\n")}\n-----END PRIVATE KEY-----\n`;
+}
+
+export function ascToken({ keyId, issuerId, pem: rawPem, now = Math.floor(Date.now() / 1000) }) {
+  const pem = normalizePem(rawPem);
   if (!keyId || !issuerId || !pem) throw new Error("ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 are required");
   const head = b64url(JSON.stringify({ alg: "ES256", kid: keyId, typ: "JWT" }));
   const body = b64url(JSON.stringify({ iss: issuerId, iat: now, exp: now + 900, aud: "appstoreconnect-v1" }));
