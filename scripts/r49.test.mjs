@@ -39,9 +39,9 @@ const css = read("app/globals.css");
       && /"day", "now", "command", "prep", "plan", "studio", "brew", "garage", "notes", "driver", "money", "catalog", "customers", "team", "settings"/.test(s));
   ok("each section is checked as drawn and again with every panel open",
     /section\.mpanel > button\.mpanel-h\[aria-expanded='false'\]/.test(s) && /panels open · every read and write answered/.test(s));
-  ok("what fails it: the wall, a refused read, a page error, anything sideways, a word cut off, rows out of line, a target under 24px, type off the scale",
+  ok("what fails it: the wall, a refused read, a page error, anything sideways, a word cut off, rows out of line, a target under 44pt (DUO 47; it was 24px), type off the scale",
     /the console, signed in/.test(s) && /every read and write the screen made, answered/.test(s) && /no error on the page/.test(s) && /nothing sideways/.test(s)
-      && /no word cut off by its box/.test(s) && /a list's rows line up/.test(s) && /every tap target at least 24 by 24 \(WCAG 2\.5\.8\)/.test(s)
+      && /no word cut off by its box/.test(s) && /a list's rows line up/.test(s) && /every tap target at least 44 by 44 \(Apple HIG, DUO 47\)/.test(s) && /const TAP_MIN = 44;/.test(s)
       && /\[11, 12, 13, 15, 16, 17, 20, 22, 28, 34\]/.test(s));
   ok("no credential anywhere: a made-up key, an unsigned token for a made-up owner, the build's own folder, tsconfig put back",
     /const ANON = "fixture-anon-not-a-key";/.test(s) && /alg: "none"/.test(s) && /GT3_DIST_DIR: DIST/.test(s) && /delete ENV\.SUPABASE_SERVICE_ROLE_KEY;/.test(s)
@@ -58,7 +58,7 @@ const css = read("app/globals.css");
     /\.studio-top\{display:flex;flex-wrap:wrap;/.test(css) && /\.studio-top > input\[type=search\]\{flex:1 1 calc\(100% - 110px\);min-width:0\}/.test(css));
   ok("form pairs share the width evenly and stack on a phone where they can't (a date ran 218px past its panel)",
     /\.prod-grid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(css) && /@media \(max-width:480px\)\{\.prod-grid\.stack-sm\{grid-template-columns:minmax\(0,1fr\)\}\}/.test(css)
-      && (read("components/BroadcastEditor.tsx").match(/className="prod-grid stack-sm"/g) ?? []).length === 2);
+      && (read("components/BroadcastEditor.tsx").match(/className="prod-grid stack-sm"/g) ?? []).length === 3);   // DUO: the third pair stacks too
   ok("a warning is never the part of a line that's cut: a code's line wraps, a drink's flag wraps, the initiative's date comes first",
     /\.k-rsub:has\(\.codes-warn\)\{white-space:normal\}/.test(css) && /\.cogs-nm\{overflow-wrap:anywhere\}/.test(css) && /\.cogs-meta\{display:flex;flex-wrap:wrap/.test(css) && !/\.cogs-name\{[^}]*white-space:nowrap/.test(css)
       && /status=\{lead \? <><span className=\{leadDays != null && leadDays < 0 \? "text-warn" : undefined\}>\{leadWhen\}<\/span>\{leadName\}\{leadRest\}<\/> : "None active"\}/.test(read("components/CommandBoard.tsx")));
@@ -78,9 +78,9 @@ const css = read("app/globals.css");
   ok("the lessons' new-lesson picker has its own row, and its words say what's free now (the four pillars)",
     /onChange=\{\(e\) => setNewMod\(e\.target\.value\)\} className="basis-full!"/.test(read("components/LessonsManager.tsx"))
       && /The four pillars are free; every other lesson opens with GT3 Nutrition\./.test(read("components/LessonsManager.tsx")) && !/Rookie is free/.test(read("components/LessonsManager.tsx")));
-  ok("small controls reach 24px where a finger lands, their look unchanged; a row's tappable body is the row's height",
-    /\.spb-bud::after,\.pbd-group-t::after,\.rhythm-last::after,\.rec-link::after,\.st-discuss::after,\.sc-view-live::after\{content:"";position:absolute;inset:-8px -4px\}/.test(css)
-      && /\.pbd-check\{flex:0 0 auto;width:24px;height:24px;/.test(css) && /\.k-bd\[role=button\]\{align-self:stretch;[^}]*min-height:44px\}/.test(css) && /\.prod-toggle\{[^}]*min-height:32px/.test(css));
+  ok("small controls reach 44 by 44 where a finger lands (DUO 47; they reached 24px), their look unchanged; a row's tappable body is the row's height",
+    /\.spb-bud::after,\.pbd-group-t::after,\.rhythm-last::after,\.rec-link::after,\.st-discuss::after,\.sc-view-live::after,[^{]*\{content:"";position:absolute;left:50%;top:50%;width:max\(100%,44px\);height:max\(100%,44px\);transform:translate\(-50%,-50%\)\}/.test(css)
+      && /\.pbd-check\{flex:0 0 auto;width:24px;height:24px;/.test(css) && /\.k-bd\[role=button\]\{align-self:stretch;[^}]*min-height:44px\}/.test(css) && /\.prod-toggle\{[^}]*min-height:44px/.test(css));
 }
 
 // ── 3 · the Activity log ─────────────────────────────────────────────────────────────────────────────────────────────
