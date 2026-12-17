@@ -136,7 +136,7 @@ for (const v of [" FALSE ", "False", "FALSE", " false", "false ", "false\n"]) {
   const e = await rejects(G.imageGenerate(IMG, { reserver: L, fetch: f, env: LIVE }));
   ok("imageGenerate live → reserved then released as not implemented; no request", e?.code === "not_implemented" && L.log.map((x) => x[0]).join() === "reserve,release" && !f.calls.length && L.log[0][1].worstCaseCents === 15);
   ok("the image-edit allow-list is exactly gpt-image-2 and flux-kontext-pro", JSON.stringify([...G.IMAGE_EDIT_MODELS].sort()) === JSON.stringify(["bfl/flux-kontext-pro", "openai/gpt-image-2"]));
-  ok("worst cases: gpt-image-2 29¢ (10k in at $5/M + 8k out at $30/M), flux-kontext-pro 4¢ flat", G.imageEditWorstCaseCents(G.MODELS["openai/gpt-image-2"]) === 29 && G.imageEditWorstCaseCents(G.MODELS["bfl/flux-kontext-pro"]) === 4);
+  ok("holds: gpt-image-2 the per-call cap (50¢ — its tokens are the provider's to decide), flux-kontext-pro 4¢ flat; never above the cap", G.imageEditWorstCaseCents(G.MODELS["openai/gpt-image-2"]) === 50 && G.imageEditWorstCaseCents(G.MODELS["bfl/flux-kontext-pro"]) === 4 && G.IMAGE_EDIT_PER_CALL_CAP_CENTS === 50);
   const SRC = "data:image/png;base64,iVBORw0KGgo=";
   ok("imageEdit without a reservation → NoReservationError, no request", (await rejects(G.imageEdit({ model: "bfl/flux-kontext-pro", tags: TAGS, instruction: "x", source: SRC }, { fetch: f, env: LIVE }))) instanceof G.NoReservationError && !f.calls.length);
   ok("imageEdit with a model that isn't on the edit allow-list → UnknownModelError", (await rejects(G.imageEdit({ model: "google/gemini-3-pro-image", tags: TAGS, instruction: "x", source: SRC }, { reserver: ledger(), fetch: f, env: LIVE }))) instanceof G.UnknownModelError && !f.calls.length); }
