@@ -25,7 +25,7 @@ export type GatewayChat = (req: {
 /** lib/aiGateway's imageEdit, as this adapter calls it (structurally: ImageEditRequest → ImageEditResult). */
 export type GatewayImageEdit = (req: {
   model: string; tags: { entity: string; opportunity: string; capability: string }; instruction: string; source: string;
-}, deps: { reserver: Reserver; fetch?: typeof fetch; env?: Record<string, string | undefined>; token?: string | null }) => Promise<{ dataUrl: string; reservationId: string; actualCents: number; worstCaseCents: number; overReserved: boolean }>;
+}, deps: { reserver: Reserver; fetch?: typeof fetch; env?: Record<string, string | undefined>; token?: string | null }) => Promise<{ dataUrl: string; reservationId: string; actualCents: number; worstCaseCents: number; reportedCents: number; overReserved: boolean }>;
 export type GatewayParts = {
   /** The text path (design_edit). Absent: design edits are refused, nothing sent. */
   chat?: GatewayChat;
@@ -53,7 +53,7 @@ export function gatewayProvider(g: GatewayParts): InferenceProvider {
           model: c.model, instruction: c.prompt, source: c.sourceDataUrl,
           tags: { entity: req.tags.entity, opportunity: req.tags.opportunity, capability: req.tags.capability },
         }, { reserver, fetch: g.fetch, env: g.env, token: g.token });
-        const output: ConceptOutput = { dataUrl: r.dataUrl, model: c.model, promptHash: createHash("sha256").update(c.prompt.trim(), "utf8").digest("hex"), worstCaseCents: r.worstCaseCents, overReserved: r.overReserved };
+        const output: ConceptOutput = { dataUrl: r.dataUrl, model: c.model, promptHash: createHash("sha256").update(c.prompt.trim(), "utf8").digest("hex"), worstCaseCents: r.worstCaseCents, reportedCents: r.reportedCents, overReserved: r.overReserved };
         return { output: output as OutputOf<C>, costCents: r.actualCents, reservationId: r.reservationId };
       }
       if (req.capability !== "design_edit" || !g.chat) throw Object.assign(new Error("Design edits aren't wired to the gateway here; nothing was sent."), { code: "not_implemented" });
