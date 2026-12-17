@@ -9,6 +9,8 @@
 // order, and fails when this list and theirs differ: a migration that makes a job adds it here, one that ends a job takes
 // it out.
 export const CRON_JOBS: ReadonlyArray<readonly [job: string, madeBy: string]> = [
+  ["ai-gateway-watchdog", "0483_ai_spend_is_held_before_it_is_spent"],
+  ["ai-spend-sweep", "0483_ai_spend_is_held_before_it_is_spent"],
   ["alert-autoexpire", "0258_alert_autoexpire"],
   ["alert-stale-orders", "0120_stale_order_alert"],
   ["archive-stale-stops", "0228_ops_hygiene"],

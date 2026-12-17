@@ -10,6 +10,11 @@
       "file": "0482_live_is_the_switch_and_the_calendar.sql",
       "until": "the owner signs /mnt/user-data/outputs/duo/0482-production-authorization.md after an independent review: run supabase/checks/0482_prepaste.sql (every row t, no event switched on), paste 0482 (sha256 in that document), run supabase/checks/0482_postpaste.sql, then deploy the app — DB first, app second, with no event switched on in between; rollback only with every event switched off or the app reverted first (§5)",
       "since": "2026-12-16"
+    },
+    {
+      "file": "0483_ai_spend_is_held_before_it_is_spent.sql",
+      "until": "the owner authorises the paid image-editing evaluation ($5 total, $1 for gvl-correction), 0478 is applied in production, and the image-edit route is merged; then apply it, set AI_SPEND_PAUSED=false only for the evaluation window, and set it back",
+      "since": "2026-12-16"
     }
   ]
 }

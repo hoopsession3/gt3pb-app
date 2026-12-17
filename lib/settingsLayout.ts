@@ -67,6 +67,7 @@ export const SETTINGS_LAYOUT: readonly SettingsSection[] = [
     { id: "set-ai", gate: "admin", parts: [
       { id: "set-train", gate: "owner" },                                    // Train the AI
       { id: "set-spend", gate: "admin" },                                    // what the copilots cost
+      { id: "set-aiconn", gate: "admin" },                                   // the automated AI gateway check, read-only
     ] },
     { id: "set-brand", gate: "admin", parts: [
       { id: "set-copy", gate: "admin" },                                     // every line guests read
