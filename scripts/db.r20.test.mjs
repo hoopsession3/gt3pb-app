@@ -34,8 +34,11 @@ for (const [id, role, name] of [[CREW, "operator", "Kim Lee"], [SAM, "member", "
   await q(`update public.profiles set role = $2, tenant_id = $3, display_name = $4 where id = $1`, [id, role, T1, name]);
 }
 
-const ev = (await q1(`insert into public.events (title, day, is_live, tenant_id) values ('Made-up Market', current_date, true, $1) returning id`, [T1])).id;
-const other = (await q1(`insert into public.events (title, day, tenant_id) values ('Another day', current_date + 3, $1) returning id`, [T1])).id;
+// The business's days, Eastern — not current_date (UTC): from 8pm Eastern UTC is already tomorrow, the event's window
+// (0482: its days, Eastern) not yet open, and the orders below, named to it, would be filed under no event. Two days,
+// yesterday and today, so the last 70 minutes are inside it whenever this runs.
+const ev = (await q1(`insert into public.events (title, day, plan_days, is_live, tenant_id) values ('Made-up Market', (now() at time zone 'America/New_York')::date - 1, 2, true, $1) returning id`, [T1])).id;
+const other = (await q1(`insert into public.events (title, day, tenant_id) values ('Another day', (now() at time zone 'America/New_York')::date + 3, $1) returning id`, [T1])).id;
 // Orders: a card order Square also mirrored, a cash order paid at the window, an unpaid ticket, a paid ticket voided —
 // and one at another event.
 await q(`insert into public.orders (items, total_cents, paid, payment_id, status, event_id, tenant_id, created_at) values
