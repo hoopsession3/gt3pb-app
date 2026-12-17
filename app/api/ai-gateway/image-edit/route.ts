@@ -74,7 +74,7 @@ async function post(req: Request) {
   ]))) return no(429, "Edited just now — try again in a minute.");
 
   const { data: src, error: srcErr } = await supabaseAdmin.from("vision_plan_images")
-    // arrives-with: 0478 — until it is applied there are no pictures to edit: the read fails and this answers 503, nothing held or sent
+    // 0478 is applied in production (the live ledger, 2026-12-17): a read that fails is a failure, said as one (503), nothing held or sent
     .select("id, plan_id, kind, label, data_url").eq("id", imageId).eq("tenant_id", tenant).maybeSingle();
   if (srcErr) return no(503, "The picture couldn't be read — try again.");
   if (!src) return no(404, "No such picture.");
