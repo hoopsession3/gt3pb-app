@@ -243,7 +243,9 @@ const MEASURE = () => {
   };
   // A box that scrolls or clips sideways on purpose (a chip row, a table) holds what's past the edge.
   const heldBy = (el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const ox = getComputedStyle(p).overflowX; if (ox === "auto" || ox === "scroll" || ox === "hidden" || ox === "clip") return p; } return null; };
-  const inSheetOrHidden = (el) => !!el.closest("[aria-hidden='true'], [inert], dialog:not([open])");
+  // Hidden is not measured: behind aria-hidden or inert, in a closed dialog, or inside a closed <details> (all but its
+  // summary) — none of it can be seen or tapped. scripts/smoke.console.measure.test.mjs holds this to what it says.
+  const inSheetOrHidden = (el) => !!el.closest("[aria-hidden='true'], [inert], dialog:not([open]), details:not([open]) > :not(summary)");
   // The skip link waits off-screen until a keyboard focuses it (WCAG 2.4.1) — out of sight on purpose, not cut off.
   const srOnly = (el) => el.closest(".sr-only, .visually-hidden") || (el.matches(".skip-link") && document.activeElement !== el) || el.getBoundingClientRect().width <= 1;
   const all = [...document.querySelectorAll("body *")].filter((el) => !inSheetOrHidden(el) && vis(el) && !srOnly(el));
