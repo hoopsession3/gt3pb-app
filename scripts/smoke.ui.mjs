@@ -20,6 +20,7 @@ const CHROME = process.env.PW_CHROME || "/opt/pw-browsers/chromium/chrome-linux/
 // route in a 390px context — box depth, smallest tap target, smallest text — against per-route
 // ceilings that live in ONE place, scripts/design.ratchet.mjs, beside the stylesheet's own.
 import { MEASURE, OBSERVE } from "./design.measure.mjs";
+import { PRIMARIES } from "./fixtures/primaryActions.mjs";
 import { routeVerdict, weightVerdict } from "./design.ratchet.mjs";
 // SEARCH AND SHARING (R42): one judge, here against this build and in verify:prod against production.
 import { judgeSite } from "./search.read.mjs";
@@ -110,6 +111,11 @@ const ROUTES = [
   // The ticket (R3b): one order to whoever holds its link. With no ?t= it lists the orders this phone keeps — none in a
   // fresh browser — and its prerendered HTML is the screen's frame; an order itself needs a ticket and a backend.
   { path: "/order", must: ["s-ticket"] },
+  // EVERY SCREEN (2026-12-17, the DUO review): the three a guest reaches that this harness had never visited — the texting
+  // program's public page, a printed card's QR landing, and a Primal lesson (the app's own lesson page, by its link).
+  { path: "/texts", must: [] },
+  { path: "/c/WELCOME", must: [], soft: true },
+  { path: "/primal/l/hydration-basics", must: [], soft: true },
   { path: "/privacy", must: [] },
   { path: "/terms", must: [] },
   { path: "/", must: [] },   // Today redirects to /truck for guests — just must not crash
@@ -136,6 +142,19 @@ const IGNORE = [
 
 let pass = 0, fail = 0;
 const ok = (name, cond, detail) => { if (cond) pass++; else { fail++; console.log(`  ✗ ${name}${detail ? ` → ${detail}` : ""}`); } };
+
+// EVERY SCREEN IS A ROUTE HERE (2026-12-17, the DUO review — "one primary action per screen" covers a screen only if it is
+// visited): every page the app serves (app/**/page.tsx) matches a route above — a [segment] by any one value of it. The
+// crew console (/crew) is scripts/smoke.console.mjs's, section by section (it checks its own list against lib/streams).
+{
+  const { readdirSync, statSync } = await import("node:fs");
+  const pages = [];
+  const walk = (dir, at) => { for (const n of readdirSync(dir)) { const f = `${dir}/${n}`; if (statSync(f).isDirectory()) { if (n !== "api") walk(f, `${at}/${n}`); } else if (n === "page.tsx") pages.push(at || "/"); } };
+  walk("app", "");
+  const shape = (p) => new RegExp(`^${p.replace(/\[[^\]]+\]/g, "[^/]+")}$`);
+  const unvisited = pages.filter((p) => p !== "/crew" && !ROUTES.some((r) => shape(p).test(r.path.split("?")[0])));
+  ok(`every screen: all ${pages.length} pages the app serves are visited here (or, /crew, by smoke.console)`, unvisited.length === 0, unvisited.join(", "));
+}
 
 // ── THIS SUITE MUST TEST ITS OWN SERVER ────────────────────────────────────────────────────────
 // It once did not. A `next start` left running by an earlier verify held port 3210 with a build
@@ -288,6 +307,9 @@ try {
       let m;
       try { m = await run(); } catch { await sleep(800); m = await run(); }
       design.push({ path: route.path, m });
+      // One primary action a region (DUO 45 — the console's check, scripts/fixtures/primaryActions.mjs, on every customer route).
+      const prim = await pp.evaluate(PRIMARIES);
+      ok(`primary · ${route.path} · one primary action a region`, prim.length === 0, JSON.stringify(prim));
     } catch (e) { designErrors.push(`${route.path}: ${String(e.message).slice(0, 120)}`); }
     await pp.close();
 
