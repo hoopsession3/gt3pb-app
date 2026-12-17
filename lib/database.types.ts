@@ -575,6 +575,7 @@ export type Database = {
           status: string
           reserved_cents: number
           actual_cents: number | null
+          reported_cents: number | null
           over_reserved: boolean | null
           entity: string
           opportunity: string
@@ -592,6 +593,7 @@ export type Database = {
           status?: string
           reserved_cents: number
           actual_cents?: number | null
+          reported_cents?: number | null
           over_reserved?: never
           entity: string
           opportunity: string
@@ -609,6 +611,7 @@ export type Database = {
           status?: string
           reserved_cents?: number
           actual_cents?: number | null
+          reported_cents?: number | null
           over_reserved?: never
           entity?: string
           opportunity?: string
