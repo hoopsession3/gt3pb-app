@@ -4540,6 +4540,7 @@ export type Database = {
           published_at: string | null
           public_title: string | null
           market: string
+          live_ended_at: string | null
         }
         Insert: {
           id?: string
@@ -4585,6 +4586,7 @@ export type Database = {
           published_at?: string | null
           public_title?: string | null
           market?: string
+          live_ended_at?: string | null
         }
         Update: {
           id?: string
@@ -4630,6 +4632,7 @@ export type Database = {
           published_at?: string | null
           public_title?: string | null
           market?: string
+          live_ended_at?: string | null
         }
         Relationships: [
           {
@@ -14494,6 +14497,14 @@ export type Database = {
         { Args: { j: Json | null; ids: string[] | null; exact: string[] | null; contains: string[] | null }; Returns: Json }
       escalate_unacked_criticals:
         { Args: Record<PropertyKey, never>; Returns: number }
+      event_clock:
+        { Args: { p: string | null }; Returns: string }
+      event_for_sale:
+        { Args: { p_tenant: string | null; p_at: string | null }; Returns: string }
+      event_live_at:
+        { Args: { p_is_live: boolean | null; p_day: string | null; p_plan_days: number | null; p_start_time: string | null; p_at: string | null }; Returns: boolean }
+      event_takes_sale:
+        { Args: { p_is_live: boolean | null; p_live_ended_at: string | null; p_day: string | null; p_plan_days: number | null; p_start_time: string | null; p_at: string | null }; Returns: boolean }
       event_totals:
         { Args: { p_event: string | null }; Returns: Json }
       field_ops_drift:
@@ -14682,6 +14693,8 @@ export type Database = {
         { Args: { p_rule: string | null; p_outcome: string | null; p_checked_against: string | null; p_note?: string | null }; Returns: string }
       record_migration:
         { Args: { p_version: string | null; p_note?: string | null }; Returns: Database["public"]["Tables"]["schema_migrations"]["Row"] }
+      record_square_sale:
+        { Args: { p_payment_id: string | null; p_amount_cents: number | null; p_paid_at: string | null }; Returns: string }
       redeem_free_cup:
         { Args: { p_code: string | null }; Returns: number }
       refund_counts_against:
