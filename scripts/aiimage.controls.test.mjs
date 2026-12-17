@@ -8,7 +8,8 @@
 //   cap reached → refused before dispatch (the $5 total and the $1 gvl-correction sub-cap, and no cap at all);
 //   two requests at once → exactly one dispatch; a retry or another model → its own reservation;
 //   a gateway 5xx, a timeout or a network failure after sending → settled at the worst case; a 4xx → released;
-//   actual > reserved → kept as charged, flagged in the ledger, raised as an alert;
+//   a report above the hold → recorded AT the hold (the per-call cap), the report kept and flagged, raised as an alert;
+//   an unapproved opportunity (no cap row: a variant of gvl-correction, 'none') → refused before dispatch;
 //   paused (AI_SPEND_PAUSED not exactly "false") → refused before anything is read, reserved or sent;
 //   the route: owners and admins only, the allow-list, concept pictures only, the result a NEW draft (never a published picture).
 import { readFileSync } from "node:fs";
@@ -47,7 +48,7 @@ async function rpc(fn, args) {
   } catch (e) { return { data: null, error: { code: e.code, message: e.message } }; }
 }
 const rpcDb = { rpc };
-const holds = () => q(`select id, status, reserved_cents::float8 r, actual_cents::float8 a, over_reserved o, opportunity, model, reason from public.ai_spend_reservations order by created_at, id`);
+const holds = () => q(`select id, status, reserved_cents::float8 r, actual_cents::float8 a, reported_cents::float8 rep, over_reserved o, opportunity, model, reason from public.ai_spend_reservations order by created_at, id`);
 const reset = async () => { await q(`delete from public.vision_plan_image_drafts`); await q(`delete from public.ai_spend_reservations`); };
 const spend = async (opportunity, cents, model = "bfl/flux-kontext-pro") => q(`insert into public.ai_spend_reservations (tenant_id, status, reserved_cents, actual_cents, entity, opportunity, capability, model, operation, closed_at)
   values ($1::uuid, 'settled', $2, $2, $3, $4, 'concept_image_edit', $5, 'image_edit', now())`, [T1, cents, T1, opportunity, model]);
@@ -124,58 +125,69 @@ for (const v of [undefined, "", "true", "False", " false"]) {
   ok(`paused (${JSON.stringify(v ?? "unset")}) → PausedError, no reservation row, no request`, e instanceof G.PausedError && f.calls.length === 0 && (await holds()).length === 0); }
 
 // ── 2. caps: refused before dispatch ────────────────────────────────────────────────────────────────────────────────
-{ await reset(); await spend("evaluation", 480);
+{ await reset(); await q(`update public.ai_spend_caps set cap_cents = 500 where scope = 'opportunity:image-eval'`);   // the TOTAL decides here
+  await spend("image-eval", 455);
   const f = gateway(picture());
-  const e = await rejects(edit("openai/gpt-image-2", f, { opportunity: "evaluation" }));
-  ok("the $5 cap: 480¢ spent + a 29¢ worst case → refused (cap), nothing sent, nothing held", e instanceof G.NoReservationError && /ai_spend_cap/.test(e.message) && f.calls.length === 0 && (await holds()).length === 1, { e: e?.message, n: f.calls.length });
-  const ok4 = await edit("bfl/flux-kontext-pro", f, { opportunity: "evaluation" });
-  ok("…while a 4¢ edit still fits (484 ≤ 500) and is sent once", ok4.actualCents === 4 && f.calls.length === 1);
-  await spend("evaluation", 13);
-  ok("…and at 497¢ even 4¢ more would pass the cap: refused, no request", /ai_spend_cap/.test((await rejects(edit("bfl/flux-kontext-pro", f, { opportunity: "evaluation" })))?.message ?? "") && f.calls.length === 1); }
+  const e = await rejects(edit("openai/gpt-image-2", f, { opportunity: "image-eval" }));
+  ok("the $5 cap: 455¢ spent + a 50¢ hold (gpt-image-2 holds the per-call cap) → refused (cap), nothing sent, nothing held", e instanceof G.NoReservationError && /ai_spend_cap/.test(e.message) && f.calls.length === 0 && (await holds()).length === 1, { e: e?.message, n: f.calls.length });
+  const ok4 = await edit("bfl/flux-kontext-pro", f, { opportunity: "image-eval" });
+  ok("…while a 4¢ edit still fits (459 ≤ 500) and is sent once", ok4.actualCents === 4 && f.calls.length === 1);
+  await spend("image-eval", 38);
+  ok("…and at 497¢ even 4¢ more would pass the cap: refused, no request", /ai_spend_cap/.test((await rejects(edit("bfl/flux-kontext-pro", f, { opportunity: "image-eval" })))?.message ?? "") && f.calls.length === 1);
+  await q(`update public.ai_spend_caps set cap_cents = 400 where scope = 'opportunity:image-eval'`); }
+{ await reset(); await spend("image-eval", 380);
+  const f = gateway(picture());
+  ok("the image-eval sub-cap ($4): 380¢ + a 50¢ hold → refused although the total has room", /ai_spend_cap/.test((await rejects(edit("openai/gpt-image-2", f, { opportunity: "image-eval" })))?.message ?? "") && f.calls.length === 0); }
+// THE REVIEW'S BYPASS (2026-12-17): a variant of an approved tag, another tag, or none is NOT an opportunity with room — no cap row, no spend.
+for (const v of ["gvl-correction-2", "gvl-correction.", "none", "evaluation", "GVL-correction", "gvl_correction"]) {
+  await reset(); await spend("gvl-correction", 97);
+  const f = gateway(picture());
+  const e = await rejects(edit("bfl/flux-kontext-pro", f, { opportunity: v }));
+  ok(`an unapproved opportunity ${JSON.stringify(v)} → refused (no cap row / not a tag), nothing sent or held`, e instanceof G.NoReservationError && /ai_spend_no_cap|PT422|short id|ai_spend_unavailable/.test(e.message) && f.calls.length === 0 && (await holds()).length === 1, e?.message); }
 { await reset(); await spend("gvl-correction", 97);
   const f = gateway(picture());
   const e = await rejects(edit("bfl/flux-kontext-pro", f));
   ok("the $1 gvl-correction sub-cap: 97¢ spent + 4¢ → refused although the $5 total has room", e instanceof G.NoReservationError && /ai_spend_cap/.test(e.message) && f.calls.length === 0, e?.message);
-  const other = await edit("bfl/flux-kontext-pro", f, { opportunity: "evaluation" });
+  const other = await edit("bfl/flux-kontext-pro", f, { opportunity: "image-eval" });
   ok("…another opportunity is held only to the total", other.actualCents === 4 && f.calls.length === 1);
   const held = await q1(`select coalesce(sum(case status when 'held' then reserved_cents when 'settled' then actual_cents end), 0)::float8 n from public.ai_spend_reservations where opportunity = 'gvl-correction'`);
   ok("…and gvl-correction never passes 100¢", held.n <= 100, held); }
 { await reset(); await q(`update public.ai_spend_caps set scope = 'opportunity:parked' where scope = 'total'`);
   const f = gateway(picture());
-  const e = await rejects(edit("bfl/flux-kontext-pro", f, { opportunity: "evaluation" }));
+  const e = await rejects(edit("bfl/flux-kontext-pro", f, { opportunity: "image-eval" }));
   ok("no total cap set → refused (default deny), nothing sent", /ai_spend_no_cap/.test(e?.message ?? "") && f.calls.length === 0, e?.message);
   await q(`update public.ai_spend_caps set scope = 'total' where scope = 'opportunity:parked'`); }
 { await reset(); const f = gateway(picture());
-  ok("a worst case above 500¢ can't be held at all (the ledger refuses it)", /PT422|worst case/.test((await rpc("ai_spend_reserve", { p_tenant: T1, p_worst_cents: 501, p_entity: T1, p_opportunity: "evaluation", p_capability: "c", p_model: "m/x", p_operation: "image_edit", p_by: OWNER })).error?.code ?? "") && f.calls.length === 0); }
+  ok("a worst case above 500¢ can't be held at all (the ledger refuses it)", /PT422|worst case/.test((await rpc("ai_spend_reserve", { p_tenant: T1, p_worst_cents: 501, p_entity: T1, p_opportunity: "image-eval", p_capability: "c", p_model: "m/x", p_operation: "image_edit", p_by: OWNER })).error?.code ?? "") && f.calls.length === 0); }
 
 // ── 2b. the per-call cap (governed's capped ledger, through the studio's gateway provider) ────────────────────────────
 { await reset(); const f = gateway(picture());
   const viaStudio = (model, capCents) => I.governed(GP.gatewayProvider({ imageEdit: G.imageEdit, spendPaused: G.spendPaused, env: LIVE, fetch: f }), L.dbReserver(rpcDb, T1, OWNER),
-    { capability: "concept_render", tags: { entity: T1, opportunity: "evaluation", capability: "concept_render", operation: "image_edit" }, input: { revisionHash: "ab".repeat(32), camera: null, sourceRefs: [], prompt: "Make the counter walnut", sourceDataUrl: PNG, model } }, { capCents });
+    { capability: "concept_render", tags: { entity: T1, opportunity: "image-eval", capability: "concept_render", operation: "image_edit" }, input: { revisionHash: "ab".repeat(32), camera: null, sourceRefs: [], prompt: "Make the counter walnut", sourceDataUrl: PNG, model } }, { capCents });
   const r = await viaStudio("openai/gpt-image-2", 10);
-  ok("a call whose worst case (29¢) is over the per-call cap (10¢) → refused before the ledger is asked, nothing sent", !r.ok && r.code === "no_reservation" && /over the 10¢ cap/.test(r.reason) && f.calls.length === 0 && (await holds()).length === 0, r);
+  ok("a call whose hold (50¢) is over the per-call cap (10¢) → refused before the ledger is asked, nothing sent", !r.ok && r.code === "no_reservation" && /over the 10¢ cap/.test(r.reason) && f.calls.length === 0 && (await holds()).length === 0, r);
   const r2 = await viaStudio("bfl/flux-kontext-pro", 10);
   ok("…under it, the studio's door makes ONE hold (the gateway's own worst case, 4¢) and one request", r2.ok && f.calls.length === 1 && (await holds()).length === 1 && (await holds())[0].r === 4 && r2.output.promptHash.length === 64, r2);
   const r3 = await I.governed(GP.gatewayProvider({ spendPaused: G.spendPaused, env: LIVE, fetch: f }), L.dbReserver(rpcDb, T1, OWNER),
-    { capability: "concept_render", tags: { entity: T1, opportunity: "evaluation", capability: "concept_render", operation: "image_edit" }, input: { revisionHash: "ab".repeat(32), camera: null, sourceRefs: [], prompt: "x" } });
+    { capability: "concept_render", tags: { entity: T1, opportunity: "image-eval", capability: "concept_render", operation: "image_edit" }, input: { revisionHash: "ab".repeat(32), camera: null, sourceRefs: [], prompt: "x" } });
   ok("…a concept picture without imageEdit handed in, or without a source, is refused as before (PR #152's rule), nothing sent", !r3.ok && f.calls.length === 1, r3); }
 
 // ── 3. one in flight: two at once → one dispatch ─────────────────────────────────────────────────────────────────────
 { await reset(); const f = gateway(picture(), { delayMs: 30 });
-  const [a, b] = await Promise.allSettled([edit("bfl/flux-kontext-pro", f, { opportunity: "evaluation" }), edit("bfl/flux-kontext-pro", f, { opportunity: "evaluation" })]);
+  const [a, b] = await Promise.allSettled([edit("bfl/flux-kontext-pro", f, { opportunity: "image-eval" }), edit("bfl/flux-kontext-pro", f, { opportunity: "image-eval" })]);
   const refused = [a, b].filter((x) => x.status === "rejected");
   ok("two edits at once → exactly ONE request to the gateway", f.calls.length === 1, f.calls.length);
   ok("…the other refused before dispatch as in flight", refused.length === 1 && /ai_spend_in_flight/.test(refused[0].reason?.message ?? ""), refused.map((x) => x.reason?.message));
   ok("…and the ledger holds one settled row, no hold left", JSON.stringify((await holds()).map((h) => h.status)) === JSON.stringify(["settled"])); }
-{ await reset(); const r1 = await rpc("ai_spend_reserve", { p_tenant: T1, p_worst_cents: 4, p_entity: T1, p_opportunity: "evaluation", p_capability: "c", p_model: "m/x", p_operation: "image_edit", p_by: OWNER });
+{ await reset(); const r1 = await rpc("ai_spend_reserve", { p_tenant: T1, p_worst_cents: 4, p_entity: T1, p_opportunity: "image-eval", p_capability: "c", p_model: "m/x", p_operation: "image_edit", p_by: OWNER });
   let viaIndex = null; try { await q(`insert into public.ai_spend_reservations (tenant_id, reserved_cents, entity, opportunity, capability, model, operation) values ($1::uuid, 4, $2, 'e', 'c', 'm/x', 'image_edit')`, [T1, T1]); } catch (e) { viaIndex = e.code; }
   ok("one in flight is the database's rule too: a second held row breaks the unique index (23505), whoever writes it", !r1.error && viaIndex === "23505", { r1: r1.error, viaIndex }); }
 
 // ── 4. retries and fallbacks: each its own reservation ───────────────────────────────────────────────────────────────
 { await reset(); const f = gateway((n) => (n === 1 ? json(503, { type: "upstream" }) : picture()));
-  const e = await rejects(edit("bfl/flux-kontext-pro", f, { opportunity: "evaluation" }));
-  const again = await edit("bfl/flux-kontext-pro", f, { opportunity: "evaluation" });
-  const other = await edit("openai/gpt-image-2", gateway(picture({ input_tokens: 2000, output_tokens: 1100 })), { opportunity: "evaluation" });
+  const e = await rejects(edit("bfl/flux-kontext-pro", f, { opportunity: "image-eval" }));
+  const again = await edit("bfl/flux-kontext-pro", f, { opportunity: "image-eval" });
+  const other = await edit("openai/gpt-image-2", gateway(picture({ input_tokens: 2000, output_tokens: 1100 })), { opportunity: "image-eval" });
   const h = await holds();
   ok("no automatic retry: a 503 is one request, and the error says so", e?.status === 503 && f.calls.length === 2);
   ok("a retry is a NEW reservation (a different id), and a fallback to another model is a third", h.length === 3 && new Set([again.reservationId, other.reservationId]).size === 2 && h.every((x) => x.status === "settled"), h);
@@ -186,33 +198,54 @@ for (const [name, f, want] of [
   ["a gateway 500", gateway(json(500, { type: "internal" })), "http"],
   ["a gateway 502", gateway(json(502, {})), "http"],
   ["a timeout after sending", Object.assign(async () => { throw Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" }); }, { calls: [] }), "timeout"],
+  ["a gateway 408 (its own timeout)", gateway(json(408, {})), "http"],
   ["a network failure after sending", Object.assign(async () => { throw new TypeError("fetch failed"); }, { calls: [] }), "network"],
 ]) {
   await reset();
-  const e = await rejects(edit("openai/gpt-image-2", f, { opportunity: "evaluation" }));
+  const e = await rejects(edit("openai/gpt-image-2", f, { opportunity: "image-eval" }));
   const h = await holds();
-  ok(`${name} → settled at the worst case (29¢), never released`, e?.code === want && h.length === 1 && h[0].status === "settled" && h[0].a === 29 && h[0].r === 29, { code: e?.code, h }); }
-{ await reset(); const e = await rejects(edit("openai/gpt-image-2", gateway(json(400, { type: "invalid_request" })), { opportunity: "evaluation" }));
+  ok(`${name} → settled at the worst case (50¢), never released`, e?.code === want && h.length === 1 && h[0].status === "settled" && h[0].a === 50 && h[0].r === 50, { code: e?.code, h }); }
+{ await reset(); const e = await rejects(edit("openai/gpt-image-2", gateway(json(400, { type: "invalid_request" })), { opportunity: "image-eval" }));
   const h = await holds();
   ok("a 4xx (refused before any work) → released, nothing counted", e?.status === 400 && h.length === 1 && h[0].status === "released" && h[0].a === null, h); }
-{ await reset(); const e = await rejects(edit("bfl/flux-kontext-pro", gateway(json(200, { data: [] })), { opportunity: "evaluation" }));
+{ await reset(); const e = await rejects(edit("bfl/flux-kontext-pro", gateway(json(200, { data: [] })), { opportunity: "image-eval" }));
   const h = await holds();
   ok("a 200 without a picture → still settled (it answered, so it may have charged)", e instanceof G.SchemaError && h[0]?.status === "settled" && h[0].a === 4, h); }
 
-// ── 6. actual > reserved: kept, flagged, raised ──────────────────────────────────────────────────────────────────────
+// ── 6. a report above the hold: recorded at the hold, flagged, raised ──────────────────────────────────────────────────────────────────────
 { await reset();
-  const r = await edit("openai/gpt-image-2", gateway(picture({ input_tokens: 12000, output_tokens: 9000 })), { opportunity: "evaluation" });
+  const r = await edit("openai/gpt-image-2", gateway(picture({ input_tokens: 20000, output_tokens: 20000 })), { opportunity: "image-eval" });
   const h = await holds();
-  ok("usage above the bound → settled at what it cost (33¢), not hidden at 29¢", Math.abs(r.actualCents - 33) < 1e-9 && h[0].a === 33 && h[0].r === 29, { r: r.actualCents, h });
+  ok("a report above the hold (80¢ against 50¢) → RECORDED at the hold (50¢), the report kept (80¢)", Math.abs(r.reportedCents - 80) < 1e-9 && r.actualCents === 50 && h[0].a === 50 && h[0].rep === 80 && h[0].r === 50, { r, h });
   ok("…flagged: overReserved in the result and over_reserved in the ledger", r.overReserved === true && h[0].o === true);
-  const r2 = await edit("openai/gpt-image-2", gateway(picture({ input_tokens: 1500, output_tokens: 1056 })), { opportunity: "evaluation" });
-  ok("usage within the bound → settled at usage (3.9183¢), not flagged", Math.abs(r2.actualCents - (1500 * 500 + 1056 * 3000) / 1e6) < 1e-9 && r2.overReserved === false); }
+  await reset();
+  const big = await edit("openai/gpt-image-2", gateway(picture({ input_tokens: 1e7, output_tokens: 1e6 })), { opportunity: "image-eval" });
+  ok("the review's case: a provider reporting 10M/1M tokens is recorded at 50¢, never 10,000¢", big.actualCents === 50 && (await holds())[0].a === 50 && (await holds())[0].o === true);
+  await reset();
+  const split = await edit("openai/gpt-image-2", gateway(picture({ input_tokens: 2500, input_tokens_details: { text_tokens: 1000, image_tokens: 1500 }, output_tokens: 1056 })), { opportunity: "image-eval" });
+  ok("image-input tokens are priced as images (input_tokens_details): 1000 text at $5/M + 1500 image at $10/M + 1056 out at $30/M = 5.168¢", Math.abs(split.actualCents - 5.168) < 1e-9, split.actualCents);
+  await reset();
+  const nosplit = await edit("openai/gpt-image-2", gateway(picture({ input_tokens: 2500, output_tokens: 1056 })), { opportunity: "image-eval" });
+  ok("…with no split given, every input token is priced at the dearer image rate (5.668¢)", Math.abs(nosplit.actualCents - 5.668) < 1e-9, nosplit.actualCents);
+  await reset();
+  const neg = await edit("openai/gpt-image-2", gateway(picture({ input_tokens: -5, output_tokens: "NaN" })), { opportunity: "image-eval" });
+  ok("negative or non-number usage → the worst case (50¢)", neg.actualCents === 50);
+  await reset();
+  const r2 = await edit("openai/gpt-image-2", gateway(picture({ input_tokens: 1500, output_tokens: 1056 })), { opportunity: "image-eval" });
+  ok("usage within the hold → settled at usage (4.668¢), not flagged", Math.abs(r2.actualCents - (1500 * 1000 + 1056 * 3000) / 1e6) < 1e-9 && r2.overReserved === false); }
 
 // ── 7. an abandoned hold is counted, not forgotten ───────────────────────────────────────────────────────────────────
-{ await reset(); await rpc("ai_spend_reserve", { p_tenant: T1, p_worst_cents: 29, p_entity: T1, p_opportunity: "evaluation", p_capability: "c", p_model: "openai/gpt-image-2", p_operation: "image_edit", p_by: OWNER });
+{ await reset(); await rpc("ai_spend_reserve", { p_tenant: T1, p_worst_cents: 50, p_entity: T1, p_opportunity: "image-eval", p_capability: "c", p_model: "openai/gpt-image-2", p_operation: "image_edit", p_by: OWNER });
   await q(`update public.ai_spend_reservations set created_at = now() - interval '20 minutes'`);
   const n = (await rpc("ai_spend_sweep", {})).data; const h = await holds();
-  ok("a hold older than 15 minutes (its function died) → swept: settled at its worst case", n === 1 && h[0].status === "settled" && h[0].a === 29, { n, h }); }
+  ok("a hold older than 15 minutes (its function died) → swept: settled at its worst case", n === 1 && h[0].status === "settled" && h[0].a === 50, { n, h });
+  // THE SWEEP NEVER SETTLES A CALL STILL RUNNING (the review): its window is longer than any call can live.
+  const M = readFileSync(join(ROOT, "supabase/migrations/0483_ai_spend_is_held_before_it_is_spent.sql"), "utf8");
+  const sweepMin = Number(M.match(/status = 'held' and created_at < now\(\) - interval '(\d+) minutes'/)?.[1]);
+  const RS = readFileSync(join(ROOT, "app/api/ai-gateway/image-edit/route.ts"), "utf8"), GS = readFileSync(join(ROOT, "lib/aiGateway.ts"), "utf8");
+  const maxDuration = Number(RS.match(/export const maxDuration = (\d+);/)?.[1]);
+  const editTimeout = Number(GS.match(/AbortSignal\.timeout\(d\.timeoutMs \?\? (\d[\d_]*)\)/g)?.map((m) => m.match(/(\d[\d_]*)\)$/)[1].replace(/_/g, "")).sort((a, b) => b - a)[0]);
+  ok("the sweep window (15 min) is longer than the route's maxDuration and the gateway's own timeout", sweepMin * 60 > maxDuration && maxDuration * 1000 > editTimeout && sweepMin === 15 && maxDuration === 150, { sweepMin, maxDuration, editTimeout }); }
 
 // ── 8. the route ─────────────────────────────────────────────────────────────────────────────────────────────────────
 const realFetch = globalThis.fetch;
@@ -237,6 +270,10 @@ ok("signed out → 401, nothing sent", (await post(null, GOOD)).status === 401);
 { const r = await post("owner", { ...GOOD, model: "openai/dall-e-3" }); ok("a model off the allow-list → 400, nothing held", r.status === 400 && (await holds()).length === 0); }
 { const r = await post("owner", { ...GOOD, imageId: photo }); ok("a partner's PHOTO is never sent (no ZDR route) → 422, nothing held or sent", r.status === 422 && r.fetches.length === 0 && (await holds()).length === 0, r.body); }
 { const r = await post("owner", { ...GOOD, opportunity: "" }); ok("an opportunity tag is required → 400", r.status === 400); }
+{ await reset(); const r = await post("owner", { ...GOOD, opportunity: "gvl-correction-2" });
+  ok("the route: an unapproved opportunity (a variant of gvl-correction) → 403, nothing sent or held", r.status === 403 && r.body?.code === "opportunity" && r.fetches.length === 0 && (await holds()).length === 0, r.body); }
+{ await reset(); const r = await post("owner", { ...GOOD, opportunity: "  GVL-Correction " });
+  ok("the route normalises the tag: ' GVL-Correction ' is gvl-correction, held to ITS $1 sub-cap", r.status === 200 && (await holds())[0]?.opportunity === "gvl-correction", r.body); await reset(); }
 { const r = await post("owner", GOOD);
   const d = await q1(`select plan_id, source_image_id, kind, provenance, model, prompt_sha256, source_sha256, reservation_id, created_by from public.vision_plan_image_drafts where id = $1`, [r.body?.draftId]);
   const h = await holds();
@@ -254,9 +291,9 @@ ok("signed out → 401, nothing sent", (await post(null, GOOD)).status === 401);
 { await reset(); await spend("gvl-correction", 97);
   const r = await post("owner", GOOD); ok("the route at the $1 sub-cap → 402, nothing sent", r.status === 402 && r.body?.code === "cap" && r.fetches.length === 0, r.body); }
 { await reset();
-  await rpc("ai_spend_reserve", { p_tenant: T1, p_worst_cents: 4, p_entity: T1, p_opportunity: "evaluation", p_capability: "c", p_model: "m/x", p_operation: "image_edit", p_by: OWNER });
+  await rpc("ai_spend_reserve", { p_tenant: T1, p_worst_cents: 4, p_entity: T1, p_opportunity: "image-eval", p_capability: "c", p_model: "m/x", p_operation: "image_edit", p_by: OWNER });
   const r = await post("owner", GOOD); ok("the route with another edit in flight → 409, nothing sent", r.status === 409 && r.body?.code === "in_flight" && r.fetches.length === 0, r.body); }
-{ await reset(); const r = await post("owner", { ...GOOD, model: "openai/gpt-image-2" }, { gw: picture({ input_tokens: 12000, output_tokens: 9000 }) });
+{ await reset(); const r = await post("owner", { ...GOOD, model: "openai/gpt-image-2" }, { gw: picture({ input_tokens: 20000, output_tokens: 20000 }) });
   ok("the route, actual > reserved → kept, flagged in the answer, and an alert raised", r.status === 200 && r.body.overReserved === true && alerts.some((a) => a.kind === "ai_spend_over_reserved"), { b: r.body, alerts }); }
 { await reset(); const r = await post("owner", GOOD, { gw: json(500, {}) });
   const h = await holds(); ok("the route, a gateway 500 → 502, settled at the worst case, no draft", r.status === 502 && h[0]?.status === "settled" && h[0].a === 4 && inserted.length === 0, { s: r.status, h }); }
