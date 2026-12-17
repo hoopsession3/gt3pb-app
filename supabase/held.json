@@ -5,6 +5,11 @@
       "file": "0474_a_customer_book_is_the_owners_and_a_wrong_link_is_counted.sql",
       "until": "the review-branch app (lib/visionRead { live: false }, ShopOrderRecord's owner/admin customer link, customers_total on Goals) is live and checked in production, and supabase/checks/ims8_0474_prepaste.sql says t on every row",
       "since": "2026-11-03"
+    },
+    {
+      "file": "0482_live_is_the_switch_and_the_calendar.sql",
+      "until": "the owner signs /mnt/user-data/outputs/duo/0482-production-authorization.md after an independent review: run supabase/checks/0482_prepaste.sql (every row t, no event switched on), paste 0482 (sha256 in that document), run supabase/checks/0482_postpaste.sql, then deploy the app — DB first, app second, with no event switched on in between; rollback only with every event switched off or the app reverted first (§5)",
+      "since": "2026-12-16"
     }
   ]
 }
