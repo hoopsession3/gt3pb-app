@@ -1,12 +1,12 @@
 // THE AI GATEWAY CLIENT (released apart from the Design Studio work, 2026-12-16). Server side only. One door to Vercel AI
 // Gateway's OpenAI-compatible endpoint, so the provider behind a model can change without the callers changing.
 //
-// ┌─ PAID INFERENCE IS NOT REACHABLE IN THIS RELEASE ────────────────────────────────────────────────────────────────────┐
-// │ No route imports chatJson, imageEdit or imageGenerate (scripts/routes.aigateway.test.mjs fails the build if one     │
-// │ does). The only route that imports this file is app/api/ai-gateway/status, and it calls gatewayStatus alone: a      │
-// │ NON-BILLABLE GET of /v1/credits. Turning paid inference on requires a separate, approved release that brings a      │
-// │ database-backed reservation ledger (a durable SpendReserver: reserve / settle / release in Postgres, per tenant);   │
-// │ an in-memory reserver is not acceptable for that release.                                                          │
+// ┌─ WHAT REACHES PAID INFERENCE (2026-12-16, gw-images) ────────────────────────────────────────────────────────────────┐
+// │ Exactly one route: app/api/ai-gateway/image-edit (owner-only), which calls imageEdit with the database-backed       │
+// │ ledger (lib/aiSpendLedger → 0483's ai_spend_reserve / settle / release, per business, capped, one in flight).        │
+// │ chatJson and imageGenerate stay unreachable (scripts/routes.aigateway.test.mjs holds every file to that list). The  │
+// │ status and probe routes call gatewayStatus alone: a NON-BILLABLE GET of /v1/credits. An in-memory reserver is not   │
+// │ acceptable for real spend; the tests use one only to drive this file.                                              │
 // └─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 //
 // The rules this file enforces before a single byte of paid inference leaves the server — in this order, each one before
@@ -41,12 +41,23 @@ export const GATEWAY_BASE = "https://ai-gateway.vercel.sh/v1";
 // Prices are the dearest rate the gateway lists for the model (input priced at its cache-write rate where one exists),
 // so a reservation is never smaller than the bill. CONFIRM against the gateway's model list before spend is turned on.
 export type TextModel = { kind: "text"; inCentsPerMTok: number; outCentsPerMTok: number; maxOutputTokens: number; zdr: boolean };
-export type ImageModel = { kind: "image"; centsPerImage: number; zdr: boolean };
+/** An image model's worst case for ONE image. Flat-priced models charge per image; token-priced ones (gpt-image) are
+ *  bounded by the most input and output tokens one edit can use at the size and quality this file asks for. */
+export type ImageModel = { kind: "image"; centsPerImage: number; zdr: boolean;
+  /** Set for models the image-edit path may call: how the call is priced and what it is asked for. */
+  edit?: { priced: "flat" } | { priced: "tokens"; inCentsPerMTok: number; outCentsPerMTok: number; maxInTokens: number; maxOutTokens: number } };
 export type ModelInfo = TextModel | ImageModel;
 export const MODELS: Readonly<Record<string, ModelInfo>> = {
   "anthropic/claude-sonnet-5": { kind: "text", inCentsPerMTok: 375, outCentsPerMTok: 1500, maxOutputTokens: 4096, zdr: true },
   "anthropic/claude-haiku-4.5": { kind: "text", inCentsPerMTok: 125, outCentsPerMTok: 500, maxOutputTokens: 4096, zdr: true },
   "google/gemini-3-pro-image": { kind: "image", centsPerImage: 15, zdr: false },
+  // The image-edit allow-list (confirmed on the gateway's catalog 2026-12-16: both are served at /v1/images/edits; neither
+  // has a zero-data-retention route, so a source picture goes to the provider — only concept pictures are sent, never a
+  // partner's photo; see app/api/ai-gateway/image-edit). gpt-image-2: $5 / M input, $30 / M output tokens; at medium
+  // quality and 1024 px an edit is bounded by 10k input (instruction + source picture) and 8k output tokens = 29 cents.
+  // flux-kontext-pro: $0.04 an image, flat.
+  "openai/gpt-image-2": { kind: "image", centsPerImage: 29, zdr: false, edit: { priced: "tokens", inCentsPerMTok: 500, outCentsPerMTok: 3000, maxInTokens: 10_000, maxOutTokens: 8_000 } },
+  "bfl/flux-kontext-pro": { kind: "image", centsPerImage: 4, zdr: false, edit: { priced: "flat" } },
 };
 
 /** A token is at least one byte, so a request's bytes bound its input tokens; FRAME_TOKENS covers the chat framing. */
@@ -262,19 +273,99 @@ export async function chatJson<T = unknown>(req: ChatJsonRequest, d: Deps): Prom
 }
 const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? x : null);
 
-// ── images: the same guard path; not wired to a provider yet ───────────────────────────────────────────────────────
+// ── images ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 export type ImageRequest = { model: string; tags: Omit<Tags, "model" | "operation">; prompt: string; sourceRefs?: string[]; count?: number };
-async function imageGuarded(op: "image_edit" | "image_generate", req: ImageRequest, d: Deps): Promise<never> {
-  const p = prepare(d, req.model, op, req.tags, "image");
-  const n = Math.min(4, Math.max(1, Math.floor(req.count ?? 1)));
-  await credential(d, p.env);
-  const id = await reserveOrRefuse(d, { worstCaseCents: (p.info as ImageModel).centsPerImage * n, model: req.model, operation: op, tags: p.tags });
-  // Not implemented: the hold is dropped and nothing is sent. Wiring this is its own reviewed change.
-  await d.reserver.release(id, "not_implemented");
-  throw new GatewayError("not_implemented", `${op} isn't wired to the gateway yet; nothing was sent.`);
+/** The image-edit worst case for one image, in cents (exported so the route and the tests see the same bound). */
+export function imageEditWorstCaseCents(m: ImageModel): number {
+  if (!m.edit) return NaN;
+  if (m.edit.priced === "flat") return m.centsPerImage;
+  return (m.edit.maxInTokens * m.edit.inCentsPerMTok + m.edit.maxOutTokens * m.edit.outCentsPerMTok) / 1e6;
 }
-export const imageEdit = (req: ImageRequest, d: Deps) => imageGuarded("image_edit", req, d);
-export const imageGenerate = (req: ImageRequest, d: Deps) => imageGuarded("image_generate", req, d);
+export const IMAGE_EDIT_MODELS = Object.freeze(Object.keys(MODELS).filter((k) => MODELS[k].kind === "image" && !!(MODELS[k] as ImageModel).edit));
+export const MAX_INSTRUCTION_CHARS = 1000;
+
+export type ImageEditRequest = { model: string; tags: Omit<Tags, "model" | "operation">; instruction: string; source: string };
+export type ImageEditResult = {
+  /** The edited picture as a data: URL (as the gateway returned it; the route checks its kind and size before keeping it). */
+  dataUrl: string; tags: Tags; reservationId: string; worstCaseCents: number; actualCents: number;
+  /** The provider reported more than was held: kept as charged, and said (the route raises an alert). */
+  overReserved: boolean;
+};
+
+/** ONE edit of ONE picture through POST /v1/images/edits. The order is chatJson's — kill switch, allow-list, tags,
+ *  credential, reservation, then the one request — with the settlement rules an image needs: a 2xx is settled at its
+ *  reported usage (flat-priced: its price); a 4xx (refused before any work) is released; a 5xx, a timeout or a network
+ *  failure is SETTLED AT THE WORST CASE, because the provider may have made — and charged for — the picture we never
+ *  received. No retries, no fallback model: another try is another call, so another reservation. */
+export async function imageEdit(req: ImageEditRequest, d: Deps): Promise<ImageEditResult> {
+  const p = prepare(d, req.model, "image_edit", req.tags, "image");
+  const info = p.info as ImageModel;
+  if (!info.edit) throw new UnknownModelError(req.model);
+  const instruction = typeof req.instruction === "string" ? req.instruction.trim() : "";
+  if (!instruction || instruction.length > MAX_INSTRUCTION_CHARS) throw new GatewayError("bad_instruction", `An instruction is 1–${MAX_INSTRUCTION_CHARS} characters.`);
+  if (typeof req.source !== "string" || !/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(req.source)) throw new GatewayError("bad_source", "The source must be a stored picture (a WebP, JPEG or PNG).");
+  const worst = imageEditWorstCaseCents(info);
+  const token = await credential(d, p.env);                       // before the hold: no credential, no reservation
+  const id = await reserveOrRefuse(d, { worstCaseCents: worst, model: req.model, operation: "image_edit", tags: p.tags });
+  const body = JSON.stringify({
+    model: req.model, prompt: instruction, images: [{ image_url: req.source }], n: 1,
+    ...(info.edit.priced === "tokens" ? { size: "1024x1024", quality: "medium", output_format: "jpeg", output_compression: 82 } : {}),
+    response_format: "b64_json",
+    providerOptions: {
+      // Zero data retention wherever the model has a ZDR route (MODELS[…].zdr, from the gateway's catalog); asking for it
+      // where none exists would refuse every call — today neither edit model has one, which is why only concept pictures
+      // (never a partner's photo) may be sent (app/api/ai-gateway/image-edit).
+      gateway: { tags: gatewayTags(p.tags), user: p.tags.entity, zeroDataRetention: info.zdr },
+      ...(info.edit.priced === "flat" ? { blackForestLabs: { outputFormat: "jpeg" } } : {}),
+    },
+  });
+  const f = d.fetch ?? fetch;
+  let res: Response;
+  try {
+    res = await f(`${GATEWAY_BASE}/images/edits`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "x-gt3-operation": "image_edit", "x-gt3-capability": p.tags.capability },
+      body,
+      signal: AbortSignal.timeout(d.timeoutMs ?? 120_000),
+    });
+  } catch (e) {
+    await d.reserver.settle(id, worst);                            // sent, no answer: it may have been made and charged
+    const timedOut = (e as Error)?.name === "TimeoutError" || (e as Error)?.name === "AbortError";
+    throw new GatewayError(timedOut ? "timeout" : "network", timedOut ? "The gateway didn't answer in time; the worst case was counted." : "The gateway could not be reached; the worst case was counted.");
+  }
+  if (res.status >= 500) {
+    await d.reserver.settle(id, worst);
+    throw new GatewayError("http", `The gateway failed (${res.status}); the worst case was counted.`, res.status);
+  }
+  if (!res.ok) {
+    await d.reserver.release(id, `http_${res.status}`);
+    let type = "";
+    try { type = String(((await res.json()) as { type?: string; error?: { type?: string } })?.type ?? ""); } catch { /* no body */ }
+    throw new GatewayError(type || "http", `The gateway refused the edit (${res.status}${type ? `, ${type}` : ""}).`, res.status);
+  }
+  let json: { data?: { b64_json?: string }[]; usage?: { input_tokens?: number; output_tokens?: number } } | null = null;
+  try { json = await res.json(); } catch { json = null; }
+  let actual = worst;
+  if (info.edit.priced === "tokens") {
+    const inT = num(json?.usage?.input_tokens), outT = num(json?.usage?.output_tokens);
+    if (inT != null && outT != null) actual = (inT * info.edit.inCentsPerMTok + outT * info.edit.outCentsPerMTok) / 1e6;
+  }
+  await d.reserver.settle(id, actual);                             // answered: paid for, whatever came back
+  const b64 = json?.data?.[0]?.b64_json;
+  if (typeof b64 !== "string" || !/^[A-Za-z0-9+/=]+$/.test(b64)) throw new SchemaError("The gateway answered without a picture (it was still counted).");
+  const head = Buffer.from(b64.slice(0, 24), "base64");
+  const mime = head[0] === 0xff && head[1] === 0xd8 ? "jpeg" : head[0] === 0x89 && head[1] === 0x50 ? "png" : head.subarray(0, 4).toString("latin1") === "RIFF" && head.subarray(8, 12).toString("latin1") === "WEBP" ? "webp" : "";
+  if (!mime) throw new SchemaError("The gateway's picture isn't a JPEG, PNG or WebP (it was still counted).");
+  return { dataUrl: `data:image/${mime};base64,${b64}`, tags: p.tags, reservationId: id, worstCaseCents: worst, actualCents: actual, overReserved: actual > worst };
+}
+/** Generating from nothing isn't wired: the same guard path, and the hold is dropped before anything is sent. */
+export async function imageGenerate(req: ImageRequest, d: Deps): Promise<never> {
+  const p = prepare(d, req.model, "image_generate", req.tags, "image");
+  await credential(d, p.env);
+  const id = await reserveOrRefuse(d, { worstCaseCents: (p.info as ImageModel).centsPerImage, model: req.model, operation: "image_generate", tags: p.tags });
+  await d.reserver.release(id, "not_implemented");
+  throw new GatewayError("not_implemented", "image_generate isn't wired to the gateway yet; nothing was sent.");
+}
 
 // ── a small JSON-schema check (the subset the schemas here use) ────────────────────────────────────────────────────
 export function validateJson(v: unknown, s: JsonSchema, path = "$"): string[] {
