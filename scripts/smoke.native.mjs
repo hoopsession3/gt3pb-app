@@ -57,7 +57,7 @@ const OUT = join(ROOT, "out");
 const PORT = 3290;
 // localhost, not 127.0.0.1: a secure context, as the app's capacitor://localhost is.
 const BASE = `http://localhost:${PORT}`;
-const API_ORIGIN = "https://app.gt3pb.com";
+export const API_ORIGIN = "https://app.gt3pb.com";
 const SHOTS = (() => { const i = process.argv.indexOf("--shots"); return i > 0 ? process.argv[i + 1] : null; })();
 
 // The phones. Points, and the insets iOS gives a portrait app. The smallest iPhone iOS 26 runs on, the
@@ -80,7 +80,7 @@ export const TABLETS = [
   { name: "iPad Air 11 upright", width: 820, height: 1180, top: 24, bottom: 20, ipad: true },
   { name: "iPad Air 11 on its side", width: 1180, height: 820, top: 24, bottom: 20, ipad: true },
 ];
-const IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
+export const IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
 const IPAD_UA = "Mozilla/5.0 (iPad; CPU OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
 
 // Pages that answer to the inset rule differently, and why. Nothing else may.
@@ -100,7 +100,7 @@ export function routeFor(path, exists) {
   return "/index.html";                                            // anything else: the home page
 }
 
-const TYPES = {
+export const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".txt": "text/plain; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png",
   ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".ico": "image/x-icon",
@@ -147,7 +147,7 @@ export function nativePlugins(root = ROOT) {
 }
 
 // What the phone answers to the calls that return something. Everything else resolves empty.
-const ANSWERS = {
+export const ANSWERS = {
   "App.getInfo": { name: "GT3PB", id: "com.gt3pb.app", build: "1", version: "1.0" },
   "App.getState": { isActive: true },
   "App.getLaunchUrl": {},
@@ -174,7 +174,7 @@ const ANSWERS = {
 // native-bridge.js posts every call (it is how the bridge knows it is on iOS at all). Calls are kept for
 // the checks; listeners are kept so the checks can fire their events; the rest are answered on the next
 // turn, as a real round trip would be.
-function phoneSide({ headers, answers }) {
+export function phoneSide({ headers, answers }) {
   const calls = [], listeners = {}, csp = [];
   Object.defineProperty(window, "__native", { value: { calls, listeners, csp } });
   document.addEventListener("securitypolicyviolation", (e) => csp.push(`${e.violatedDirective} ← ${e.blockedURI || "inline"}`));
@@ -204,7 +204,7 @@ function phoneSide({ headers, answers }) {
 }
 
 // JSExport.exportJS, per plugin: the Plugins object and its header.
-function pluginScripts(headers) {
+export function pluginScripts(headers) {
   const w = window;
   const a = (w.Capacitor = w.Capacitor || {});
   const p = (a.Plugins = a.Plugins || {});
@@ -424,7 +424,7 @@ const BRIDGE_UP = () => !window.__native || window.__native.calls.some((c) => c.
 // comes at once costs nothing more; only a slow one is given its time, and a missing one is still a ✗.
 const PATIENCE_MS = 20_000;
 
-const SETTLE = async () => {
+export const SETTLE = async () => {
   await document.fonts?.ready;
   const ending = document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming?.().endTime));
   await Promise.race([Promise.all(ending.map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 3000))]);
