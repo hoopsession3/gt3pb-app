@@ -205,7 +205,7 @@ function Money({ plan, asks, saved, isOwner, view, room, onOpenRoom, progress, o
     <div className="vz">
       <div className="vz-top">
         <Segmented label="Scenario" kind="choice" value={on} onChange={pick(setOn)} options={SCENARIOS.map((s) => ({ key: s, label: SCENARIO_WORD[s] }))} />
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-x-2 gap-y-4">
           {offBaseline && <button type="button" className="btn-sec btn-sm" onClick={() => void restore()} disabled={busy}>Back to the baseline</button>}
           {isOwner && <button type="button" className="btn-sec btn-sm" onClick={() => void approve()} disabled={busy}>Make this the baseline</button>}
           <button type="button" className={dirty ? "btn-pri btn-sm" : "btn-sec btn-sm"} onClick={() => void save()} disabled={!dirty || busy}>{busy ? "Saving…" : dirty ? "Save" : "Saved"}</button>
