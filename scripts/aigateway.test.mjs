@@ -129,13 +129,17 @@ for (const v of [" FALSE ", "False", "FALSE", " false", "false ", "false\n"]) {
   await G.chatJson(REQ, { reserver: L2, fetch: f2, env: { AI_SPEND_PAUSED: "false", VERCEL_ENV: "production" }, token: async () => PTOK });
   ok("a token provider is used when given, and its token bound", f2.calls[0].init.headers.authorization === `Bearer ${PTOK}`); }
 
-// ── 6. images: the same guard path, not wired ──────────────────────────────────────────────────────────────────────
+// ── 6. images: generating isn't wired; editing is (scripts/aiimage.controls.test.mjs proves its spend controls) ───────
 { const f = spyFetch(good()), L = ledger();
   const IMG = { model: "google/gemini-3-pro-image", tags: TAGS, prompt: "a concept" };
   ok("imageGenerate paused → PausedError, nothing reserved", (await rejects(G.imageGenerate(IMG, { reserver: L, fetch: f, env: {} }))) instanceof G.PausedError && !L.log.length);
-  ok("imageEdit without a reservation → NoReservationError", (await rejects(G.imageEdit(IMG, { fetch: f, env: LIVE }))) instanceof G.NoReservationError);
-  const e = await rejects(G.imageEdit(IMG, { reserver: L, fetch: f, env: LIVE }));
-  ok("imageEdit live → reserved then released as not implemented; no request", e?.code === "not_implemented" && L.log.map((x) => x[0]).join() === "reserve,release" && !f.calls.length && L.log[0][1].worstCaseCents === 15); }
+  const e = await rejects(G.imageGenerate(IMG, { reserver: L, fetch: f, env: LIVE }));
+  ok("imageGenerate live → reserved then released as not implemented; no request", e?.code === "not_implemented" && L.log.map((x) => x[0]).join() === "reserve,release" && !f.calls.length && L.log[0][1].worstCaseCents === 15);
+  ok("the image-edit allow-list is exactly gpt-image-2 and flux-kontext-pro", JSON.stringify([...G.IMAGE_EDIT_MODELS].sort()) === JSON.stringify(["bfl/flux-kontext-pro", "openai/gpt-image-2"]));
+  ok("worst cases: gpt-image-2 29¢ (10k in at $5/M + 8k out at $30/M), flux-kontext-pro 4¢ flat", G.imageEditWorstCaseCents(G.MODELS["openai/gpt-image-2"]) === 29 && G.imageEditWorstCaseCents(G.MODELS["bfl/flux-kontext-pro"]) === 4);
+  const SRC = "data:image/png;base64,iVBORw0KGgo=";
+  ok("imageEdit without a reservation → NoReservationError, no request", (await rejects(G.imageEdit({ model: "bfl/flux-kontext-pro", tags: TAGS, instruction: "x", source: SRC }, { fetch: f, env: LIVE }))) instanceof G.NoReservationError && !f.calls.length);
+  ok("imageEdit with a model that isn't on the edit allow-list → UnknownModelError", (await rejects(G.imageEdit({ model: "google/gemini-3-pro-image", tags: TAGS, instruction: "x", source: SRC }, { reserver: ledger(), fetch: f, env: LIVE }))) instanceof G.UnknownModelError && !f.calls.length); }
 
 // ── 7. the schema check ────────────────────────────────────────────────────────────────────────────────────────────
 ok("validateJson: extra fields, wrong types and enums are caught", G.validateJson({ a: 1, b: "x" }, { type: "object", additionalProperties: false, properties: { a: { type: "string" } } }).length === 2
