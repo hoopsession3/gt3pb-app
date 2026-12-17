@@ -1,0 +1,108 @@
+# APP STORE SCREENSHOTS — of the native iPhone app itself, then published to the version being prepared in App Store
+# Connect. Run by hand: Actions → "App Store screenshots" → Run workflow.
+#   commit              the commit the TestFlight build was archived from (ios.yml's run summary names it). The app's
+#                       copy of the screens is built from exactly that commit, the way ios.yml builds it (npm run
+#                       build:app -- --web-config https://app.gt3pb.com, GT3_BUILD_COMMIT set, never the smoke build),
+#                       and capture.mjs refuses a bundle that does not carry that commit. Left empty, the run uses the
+#                       commit it was started on, and says so in its summary and manifest.json.
+#   publish unticked    capture + compose, keep the PNGs as the run's artifact, and a dry-run read of App Store
+#   (default)           Connect. Nothing in App Store Connect changes.
+#   publish ticked      the same, then replace the set's screenshots in order.
+# Only main may publish. Uses the same ASC_* secrets and NEXT_PUBLIC_* variables as ios.yml; nothing new is stored.
+# Reusable by any app: screens.json holds the routes, captions, canvas and display type.
+name: App Store screenshots
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Commit of the TestFlight build (full sha; empty = this run's commit)"
+        type: string
+        default: ""
+      publish:
+        description: "Replace the screenshots in App Store Connect"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: appstore-screens
+  cancel-in-progress: false
+jobs:
+  screens:
+    runs-on: ubuntu-24.04   # the image CI uses; Playwright has no Chromium build for ubuntu-latest (26.04) yet
+    timeout-minutes: 40
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      NEXT_PUBLIC_SQUARE_APP_ID: ${{ vars.NEXT_PUBLIC_SQUARE_APP_ID }}
+      NEXT_PUBLIC_SQUARE_LOCATION_ID: ${{ vars.NEXT_PUBLIC_SQUARE_LOCATION_ID }}
+      NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${{ vars.NEXT_PUBLIC_VAPID_PUBLIC_KEY }}
+      NEXT_PUBLIC_APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL }}
+      NEXT_PUBLIC_SUBSCRIPTIONS_ON: ${{ vars.NEXT_PUBLIC_SUBSCRIPTIONS_ON }}
+      NEXT_PUBLIC_SUB_NAME: ${{ vars.NEXT_PUBLIC_SUB_NAME }}
+      NEXT_PUBLIC_SUB_CADENCE: ${{ vars.NEXT_PUBLIC_SUB_CADENCE }}
+      NEXT_PUBLIC_SUB_PRICE_6: ${{ vars.NEXT_PUBLIC_SUB_PRICE_6 }}
+      NEXT_PUBLIC_SUB_PRICE_12: ${{ vars.NEXT_PUBLIC_SUB_PRICE_12 }}
+      NEXT_PUBLIC_SUB_PRICE_18: ${{ vars.NEXT_PUBLIC_SUB_PRICE_18 }}
+      NEXT_PUBLIC_APPLE_WALLET: ${{ vars.NEXT_PUBLIC_APPLE_WALLET }}
+      NEXT_PUBLIC_GOOGLE_WALLET: ${{ vars.NEXT_PUBLIC_GOOGLE_WALLET }}
+      NEXT_PUBLIC_NATIVE_PUSH: ${{ vars.NEXT_PUBLIC_NATIVE_PUSH }}
+      NEXT_PUBLIC_TEXTS_ON: ${{ vars.NEXT_PUBLIC_TEXTS_ON }}
+    steps:
+      - name: Only main publishes
+        if: ${{ inputs.publish && github.ref != 'refs/heads/main' }}
+        run: echo "::error::Publishing runs from main only" && exit 1
+      - name: The backend the app is built with
+        run: |
+          for v in NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY; do
+            [ -n "${!v}" ] || { echo "::error::$v is not set on the repository (ios.yml says where it comes from)"; exit 1; }
+          done
+      # This run's scripts (capture, upload, tests) …
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/appstore.test.mjs
+      # … and the app, from the TestFlight build's commit, built the way ios.yml builds it.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          path: app-src
+      - name: The build's commit
+        env:
+          GIVEN: ${{ inputs.commit }}
+        run: |
+          sha=$(git -C app-src rev-parse HEAD)
+          echo "BUILD_SHA=$sha" >> "$GITHUB_ENV"
+          if [ -n "$GIVEN" ]; then
+            echo "Native screenshots of the app at **$sha** (the commit given for the TestFlight build)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Native screenshots of the app at **$sha** — no TestFlight commit was given, so this run's own commit was used." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - run: npm ci
+        working-directory: app-src
+      - name: The app's copy of the screens (as ios.yml makes it)
+        working-directory: app-src
+        env:
+          GT3_BUILD_COMMIT: ${{ env.BUILD_SHA }}
+        run: npm run build:app -- --web-config https://app.gt3pb.com
+      - name: Never the smoke build, never an app without its backend
+        run: |
+          test ! -e app-src/out/gt3-smoke-build.json || { echo "::error::out/ is the smoke build (stand-in backend)"; exit 1; }
+          grep -rqF "$NEXT_PUBLIC_SUPABASE_URL" app-src/out/_next/static || { echo "::error::the build does not carry the backend address"; exit 1; }
+      - name: Capture (native) and compose
+        run: node scripts/appstore/capture.mjs .appstore --source native --bundle app-src/out --commit "$BUILD_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appstore-screenshots
+          path: .appstore/
+          retention-days: 30
+      - name: App Store Connect
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: node scripts/appstore/upload.mjs .appstore ${{ inputs.publish && '--apply' || '' }}
