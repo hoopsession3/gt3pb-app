@@ -121,7 +121,10 @@ const VISITS = [
   { key: "vision-links", path: "/vision", ready: ".vz-board", clicks: ["Links"], drawn: ".vz-insp", long: false },
   { key: "vision-evaluate", path: "/vision", ready: ".vz-board", clicks: ["The store", "Evaluate"], drawn: "[aria-label=\"Evaluate — the most serious first\"]", long: false },
   // The Design Studio (2026-12-16, owners and admins, under The store): opened, a design drawn (scripts/designstudio.walk.mjs walks it).
-  { key: "vision-design-studio", on: ["iphone-17", "ipad-13-side", "desktop"], path: "/vision", ready: ".vz-board", clicks: ["The store", "Open the design studio"], drawn: ".ds", long: false },
+  { key: "vision-design-studio", on: ["ipad-13-side", "desktop"], path: "/vision", ready: ".vz-board", clicks: ["The store", "Open the design studio"], drawn: ".ds", long: false },
+  // …on a phone The store opens full screen (S1.1), its canvas over the page: the studio is reached the way a person
+  // reaches it there — Done, back to the vision, then the studio under the store.
+  { key: "vision-design-studio-phone", on: ["iphone-17"], path: "/vision", ready: ".vz-board", clicks: ["The store", "Done", "Open the design studio"], drawn: ".ds", long: false },
   // MEN1 — Menu & economics: the menu, a product's evidence and economics, and a location's assortment, on every phone.
   { key: "vision-menu", path: "/vision", ready: ".vz-board", clicks: ["Menu"], drawn: ".vz-menu-card", long: true },
   // IMS5b: the library — the list, and a row opened (its status, judgement, cost with its basis, record).
