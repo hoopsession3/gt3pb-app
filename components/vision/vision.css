@@ -284,8 +284,8 @@ svg .bg{fill:var(--line2)} svg .bg-dark{fill:rgba(245,241,232,.16)}
 .vp-brand{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:rgba(245,241,232,.6);align-self:center}
 .vp-note{margin:0;font-family:var(--sans);font-size:13px;line-height:1.45;color:rgba(245,241,232,.56);max-width:62ch}
 @media (max-width:560px){.vp-bar .vp-brand{display:none}}
-.vp-prog-nav button{flex:1;height:3px;border:0;padding:8px 0;background:none;cursor:pointer;position:relative}
-.vp-prog-nav button::before{content:"";position:absolute;left:0;right:0;top:6px;height:3px;border-radius:2px;background:rgba(245,241,232,.18)}
+.vp-prog-nav button{flex:1;height:3px;border:0;padding:12px 0;background:none;cursor:pointer;position:relative}
+.vp-prog-nav button::before{content:"";position:absolute;left:0;right:0;top:10px;height:3px;border-radius:2px;background:rgba(245,241,232,.18)}
 .vp-prog-nav button.on::before{background:#c8a661}
 .vp-bar,.vp-stage{position:relative;z-index:1}
 
