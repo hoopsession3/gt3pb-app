@@ -75,9 +75,12 @@ const latest = (name) => { const f = migs.filter((m) => new RegExp(`create or re
   const src = read(`supabase/migrations/${f}`); const i = src.lastIndexOf(`create or replace function public.${name}(`); return { file: f, src, body: src.slice(i, src.indexOf("$$;", src.indexOf("$$", i) + 2)) }; };
 // 0478 wraps vision_share_payload (renamed _0467) and vision_share_live (renamed _0472) to add pictures: the allow-lists and
 // gates the checks read are the wrapped definitions, so a wrapper's body is followed to the function it wraps.
-const wrapped = (name) => { const w = latest(name); const m = /public\.(vision_share_\w+_04\d\d)\(s\)/.exec(w.body); if (!m) return w;
+// 0485 wraps it again (renamed _0478, to add an approved model's proposal): a wrapper is followed through every wrapper
+// to the definition that builds the answer.
+const wrapped = (name, w = latest(name), body = w.body) => { const m = /public\.(vision_share_\w+_04\d\d)\(s\)/.exec(w.body); if (!m) return { ...w, body };
   const inner = migs.filter((f) => new RegExp(`create or replace function public\\.${name}\\(`).test(read(`supabase/migrations/${f}`)) && f < w.file).at(-1);
-  const src = read(`supabase/migrations/${inner}`); const i = src.lastIndexOf(`create or replace function public.${name}(`); return { file: inner, src, body: w.body + src.slice(i, src.indexOf("$$;", src.indexOf("$$", i) + 2)) }; };
+  const src = read(`supabase/migrations/${inner}`); const i = src.lastIndexOf(`create or replace function public.${name}(`); const own = src.slice(i, src.indexOf("$$;", src.indexOf("$$", i) + 2));
+  return wrapped(name, { file: inner, src, body: own }, body + own); };
 const door = latest("vision_shared"), payload = wrapped("vision_share_payload");
 const last = door.file;
 // IMS8 P5 (0472): the door sends the published revision — vision_share_payload's own output, stored when reviewed — behind
