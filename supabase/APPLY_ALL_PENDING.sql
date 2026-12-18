@@ -17,12 +17,13 @@
 -- the others back with it. Each section below is wrapped in its own begin … commit: its locks end with it, and if one
 -- stops (a busy table's lock wait ran out), the ones above it stay applied and nothing below it runs — paste the file
 -- again a moment later; a migration already applied changes nothing the second time.
--- pending-from: 0483
--- generated-at: 2026-12-15
+-- pending-from: 0485
+-- generated-at: 2026-12-17
 -- pending-count: 1
 -- ledger-read-from: hand-read from the SQL editor
 -- held: 0474_a_customer_book_is_the_owners_and_a_wrong_link_is_counted.sql — NOT in this file; applied by hand once the condition in its header is met
 -- held: 0483_ai_spend_is_held_before_it_is_spent.sql — NOT in this file; applied by hand once the condition in its header is met
+-- held: 0485_a_deal_is_worked_in_one_place.sql — NOT in this file; applied by hand once the condition in its header is met
 -- ============================================================
 -- 0478_a_plan_shows_its_pictures.sql
 -- ============================================================
