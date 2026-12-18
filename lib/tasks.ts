@@ -54,9 +54,11 @@ export type TaskParent =
   | { event: string }
   | { stop: string }
   | { goal: string }
-  | { note: string };
+  | { note: string }
+  /** 0485: a task added by hand on a deal hangs from the opportunity itself. */
+  | { opportunity: string };
 
-const PARENT_COLUMN = { event: "event_id", stop: "stop_id", goal: "goal_id", note: "meeting_note_id" } as const;
+const PARENT_COLUMN = { event: "event_id", stop: "stop_id", goal: "goal_id", note: "meeting_note_id", opportunity: "opportunity_id" } as const;
 
 /** The column a parent writes to. Exported because the crew console reads back by the same key. */
 export function parentColumn(p: TaskParent): (typeof PARENT_COLUMN)[keyof typeof PARENT_COLUMN] {
