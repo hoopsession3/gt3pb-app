@@ -180,7 +180,7 @@ function ModelEditor({ m, d, vision, isOwner, onSaved }: { m: Model; d: Deal; vi
           return (
             <div key={o.id} className="flex min-h-11 items-center gap-2 text-footnote">
               <label className="flex min-h-11 min-w-0 grow items-center gap-2"><input type="checkbox" checked={!!on} onChange={(e) => void toggleOffering(o.id, e.target.checked)} /> <span className="min-w-0">{o.name} <i className="text-cream-dim">· {FAMILY_WORD[o.family]}</i></span></label>
-              {on && <input aria-label={`${o.name}: share of units sold, %`} inputMode="decimal" defaultValue={on.mix_pct ?? ""} placeholder="mix %" className="w-24" onBlur={(e) => void setMix(on.id, e.target.value)} />}
+              {on && <input aria-label={`${o.name}: share of units sold, %`} inputMode="decimal" defaultValue={on.mix_pct ?? ""} placeholder="mix %" className="w-22" onBlur={(e) => void setMix(on.id, e.target.value)} />}
             </div>
           );
         })}
@@ -256,7 +256,7 @@ function Rows<R extends { id: string; disclose?: boolean }>({ title, hint, rows,
       <div className="vz-col-h"><b>{title}</b><span>{hint}</span></div>
       {rows.map((r) => (
         <div key={r.id} className="flex flex-col gap-1.5 border-b border-line pb-2">
-          <div className="grid grid-cols-1 gap-1.5 min-[560px]:grid-flow-col min-[560px]:auto-cols-fr">{cells(r, set(r.id))}</div>
+          <div className="grid grid-cols-1 gap-1.5 min-[700px]:grid-flow-col min-[700px]:auto-cols-fr">{cells(r, set(r.id))}</div>
           <div className="flex items-center justify-between gap-2">
             {disclose ? <label className="flex min-h-11 items-center gap-2 text-footnote"><input type="checkbox" checked={r.disclose === true} onChange={(e) => set(r.id)({ disclose: e.target.checked } as Partial<R>)} /> Customer may see this</label> : <span />}
             <button type="button" className="k-icon-btn" onClick={() => onChange(rows.filter((x) => x.id !== r.id))} aria-label={`Remove this ${title.toLowerCase()} row`}><Icon name="close" /></button>
