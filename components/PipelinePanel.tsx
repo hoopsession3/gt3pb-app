@@ -656,7 +656,7 @@ export default function PipelinePanel({ isAdmin }: { isAdmin: boolean }) {
       </div>
       {/* The funnel gets its shape: a stage rail — count per stage, tap to jump. Expand/Lost appear
           once they exist; a funnel that doesn't look like a funnel forfeits its advantage. */}
-      <div className="pipe-rail" aria-label="Pipeline stages">
+      <div className="pipe-rail gap-y-4" aria-label="Pipeline stages">
         {STAGES.map((s) => {
           const n = opps.filter((o) => o.stage === s.key).length;
           if (n === 0 && s.key !== "lead") return null;   // eleven stages: the rail names the ones in use
