@@ -150,7 +150,7 @@ export default function ProposalDesk({ oppId, vendorName, isAdmin }: { oppId: st
       </div>
 
       {!status && (
-        <button type="button" className="btn-pri" onClick={() => advance("draft")} disabled={busy}>Start the proposal</button>
+        <button type="button" className="btn-sec" onClick={() => advance("draft")} disabled={busy}>Start the proposal</button>
       )}
 
       {status && !decided && (
