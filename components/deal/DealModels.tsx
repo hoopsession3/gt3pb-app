@@ -165,7 +165,7 @@ function ModelEditor({ m, d, vision, isOwner, onSaved }: { m: Model; d: Deal; vi
   return (
     <div className="flex flex-col gap-3 pt-1">
       <label className="flex flex-col gap-1 text-footnote">Name (internal)<input value={f.label} onChange={(e) => up("label", e.target.value)} maxLength={80} /></label>
-      <label className="flex flex-col gap-1 text-footnote">The name the customer sees<input value={f.public_title ?? ""} onChange={(e) => up("public_title", e.target.value)} maxLength={80} placeholder="Option 1 — A GT3 café in your space" /></label>
+      <label className="flex flex-col gap-1 text-footnote">The name the customer sees<textarea value={f.public_title ?? ""} onChange={(e) => up("public_title", e.target.value)} maxLength={80} rows={2} placeholder="Option 1 — A GT3 café in your space" /></label>
       <label className="flex flex-col gap-1 text-footnote">In the customer&apos;s words<textarea value={f.summary ?? ""} onChange={(e) => up("summary", e.target.value)} maxLength={1200} rows={3} placeholder="What GT3 would run, where, and when." /></label>
       <div className="flex flex-wrap gap-3">
         <label className="flex min-h-11 items-center gap-2 text-footnote"><input type="checkbox" checked={f.alternative} onChange={(e) => up("alternative", e.target.checked)} /> Our proposed alternative</label>
@@ -256,7 +256,7 @@ function Rows<R extends { id: string; disclose?: boolean }>({ title, hint, rows,
       <div className="vz-col-h"><b>{title}</b><span>{hint}</span></div>
       {rows.map((r) => (
         <div key={r.id} className="flex flex-col gap-1.5 border-b border-line pb-2">
-          <div className="grid grid-cols-1 gap-1.5 min-[700px]:grid-flow-col min-[700px]:auto-cols-fr">{cells(r, set(r.id))}</div>
+          <div className="flex flex-col gap-1.5">{cells(r, set(r.id))}</div>
           <div className="flex items-center justify-between gap-2">
             {disclose ? <label className="flex min-h-11 items-center gap-2 text-footnote"><input type="checkbox" checked={r.disclose === true} onChange={(e) => set(r.id)({ disclose: e.target.checked } as Partial<R>)} /> Customer may see this</label> : <span />}
             <button type="button" className="k-icon-btn" onClick={() => onChange(rows.filter((x) => x.id !== r.id))} aria-label={`Remove this ${title.toLowerCase()} row`}><Icon name="close" /></button>
