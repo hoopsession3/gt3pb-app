@@ -74,7 +74,7 @@ export default function DealFacts({ d, onSaved }: { d: Deal; onSaved: () => void
       </div>
       {adding && (
         <div className="vz-insp mpanel flex flex-col gap-2 p-3.5" aria-label="Add a fact">
-          <div className="grid grid-cols-1 gap-2 min-[700px]:grid-cols-2">
+          <div className="flex flex-col gap-2">
             <label className="flex flex-col gap-1 text-footnote">What it is
               <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as FactKind })}>{FACT_KINDS.map((k) => <option key={k} value={k}>{FACT_WORD[k].one}</option>)}</select>
             </label>
@@ -109,7 +109,7 @@ export default function DealFacts({ d, onSaved }: { d: Deal; onSaved: () => void
       {task.open && (
         <div className="vz-insp mpanel flex flex-col gap-2 p-3.5" aria-label="Add a task">
           <label className="flex flex-col gap-1 text-footnote">The task<input value={task.label} onChange={(e) => setTask({ ...task, label: e.target.value })} maxLength={300} placeholder="Ask the health department about prep without a hood" /></label>
-          <div className="grid grid-cols-1 gap-2 min-[700px]:grid-cols-2">
+          <div className="flex flex-col gap-2">
             <label className="flex flex-col gap-1 text-footnote">Whose
               <select value={task.who} onChange={(e) => setTask({ ...task, who: e.target.value })}><option value="">Nobody yet</option>{crew.map((c) => <option key={c.id} value={c.id}>{crewLabel(c)}</option>)}</select>
             </label>
