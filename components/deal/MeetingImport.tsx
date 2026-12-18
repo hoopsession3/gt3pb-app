@@ -96,7 +96,7 @@ export default function MeetingImport({ d, onClose, onSaved }: { d: Deal; onClos
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          <div className="grid grid-cols-1 gap-2 min-[520px]:grid-cols-[1fr_auto]">
+          <div className="grid grid-cols-1 gap-2 min-[700px]:grid-cols-2">
             <label className="flex flex-col gap-1 text-footnote">The meeting<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} /></label>
             <label className="flex flex-col gap-1 text-footnote">On<input type="date" value={metOn} onChange={(e) => setMetOn(e.target.value)} /></label>
           </div>
