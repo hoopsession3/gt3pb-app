@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { STAGE_KEYS } from "@/lib/dealStages";
 import { adminFromRequest, userFromRequest, tenantFromRequest } from "@/lib/apiAuth";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { callClaude, anthropicEnabled, MODELS, type ToolDef } from "@/lib/anthropic";
@@ -22,7 +23,7 @@ export const maxDuration = 60;
 // Claim-guarded like every other agent; grounded-only extraction; the response says exactly what
 // was filed and what was skipped.
 
-const STAGES = ["lead", "warm", "sampled", "pilot", "live", "expand", "lost"];
+const STAGES: string[] = [...STAGE_KEYS];   // lib/dealStages (0485); the database maps a retired word if one arrives
 const TOOL: ToolDef = {
   name: "session_extraction",
   description: "The five extractions from a strategy-session transcript. Ground every item in the transcript — never invent.",
@@ -84,7 +85,7 @@ async function post(req: Request) {
   try {
     const r = await callClaude({ label: "session-extract",
       model: MODELS.sonnet, maxTokens: 3000, temperature: 0.1,
-      system: "You are the post-session pipeline for GT3 Performance Bar (mobile beverage business, two operators). Extract ONLY what the transcript supports: decisions actually made (definitive calls, not discussion), open items explicitly left open, calendar commitments with dates, pipeline account moves, and activation activities that ALREADY HAPPENED (a pop-up run, a sampler dropped, a restock done — with any counts, revenue, or spend actually stated; planned activations are next moves, not activities). Known pipeline stages: lead → warm → sampled → pilot → live → expand (+ lost). Always answer with the session_extraction tool. Never invent an item, a number, a date, or an account name.",
+      system: "You are the post-session pipeline for GT3 Performance Bar (mobile beverage business, two operators). Extract ONLY what the transcript supports: decisions actually made (definitive calls, not discussion), open items explicitly left open, calendar commitments with dates, pipeline account moves, and activation activities that ALREADY HAPPENED (a pop-up run, a sampler dropped, a restock done — with any counts, revenue, or spend actually stated; planned activations are next moves, not activities). Known pipeline stages: lead → engagement → discovery → solution → proposal_sent → negotiation → agreement → launch → live → expand (+ lost). Always answer with the session_extraction tool. Never invent an item, a number, a date, or an account name.",
       messages: [{ role: "user", content: `Session transcript:\n\n${text}` }],
       tools: [TOOL], tool_choice: { type: "tool", name: "session_extraction" },
     });
