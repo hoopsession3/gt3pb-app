@@ -96,7 +96,7 @@ export default function MeetingImport({ d, onClose, onSaved }: { d: Deal; onClos
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          <div className="grid grid-cols-1 gap-2 min-[700px]:grid-cols-2">
+          <div className="flex flex-col gap-2">
             <label className="flex flex-col gap-1 text-footnote">The meeting<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} /></label>
             <label className="flex flex-col gap-1 text-footnote">On<input type="date" value={metOn} onChange={(e) => setMetOn(e.target.value)} /></label>
           </div>
@@ -109,7 +109,7 @@ export default function MeetingImport({ d, onClose, onSaved }: { d: Deal; onClos
                 <span className="vz-card-t min-w-0">{r.text}</span>
               </label>
               <span className="vz-card-s">Line {r.line}{r.due_on ? ` · by ${r.due_on}` : ""}{r.who ? ` · ${r.who}` : ""}{r.done ? " · already done" : ""}</span>
-              <div className="grid grid-cols-1 gap-1.5 min-[420px]:grid-cols-3">
+              <div className="flex flex-col gap-1.5">
                 <select aria-label="What it is" value={r.kind} onChange={(e) => set(r.id, { kind: e.target.value as ItemKind })}>{KINDS.map((k) => <option key={k} value={k}>{KIND_WORD[k]}</option>)}</select>
                 <select aria-label="How far it's known" value={r.provenance} onChange={(e) => set(r.id, { provenance: e.target.value as Provenance })} disabled={r.kind === "task" || r.kind === "note"}>{PROVENANCES.map((p) => <option key={p} value={p}>{PROVENANCE_WORD[p]}</option>)}</select>
                 <select aria-label="Topic" value={r.topic ?? ""} onChange={(e) => set(r.id, { topic: (e.target.value || null) as Topic | null })}><option value="">No topic</option>{TOPICS.map((t) => <option key={t} value={t}>{TOPIC_WORD[t]}</option>)}</select>
