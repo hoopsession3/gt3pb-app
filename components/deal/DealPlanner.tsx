@@ -92,7 +92,7 @@ export default function DealPlanner({ d, onSaved }: { d: Deal; onSaved: () => vo
         {ASSUMPTION_KEYS.map((k) => {
           const a = aOf(cur)[k];
           return (
-            <div key={k} className="grid grid-cols-1 gap-1.5 min-[460px]:grid-cols-[1fr_96px_1fr] min-[460px]:items-end">
+            <div key={k} className="grid grid-cols-1 gap-1.5 min-[700px]:grid-cols-3">
               <span className="text-footnote">{ASSUMPTION_WORD[k].label} <span className={PROVENANCE_TAG[a.p]}>{PROVENANCE_WORD[a.p]}</span></span>
               <input aria-label={`${ASSUMPTION_WORD[k].label} (${ASSUMPTION_WORD[k].unit})`} inputMode="decimal" value={a.v ?? ""} placeholder={ASSUMPTION_WORD[k].unit}
                 onChange={(e) => { const t = e.target.value.trim(); const v = t === "" ? null : Number(t); setA(cur, k, { v: v != null && Number.isFinite(v) && v >= 0 ? v : null }); }} />
@@ -104,7 +104,7 @@ export default function DealPlanner({ d, onSaved }: { d: Deal; onSaved: () => vo
         })}
         <b className="font-sans mt-2 text-subhead">What the customer&apos;s link may show of it</b>
         <p className="vz-card-s">Nothing until ticked. Costs, labour and margins are internal — tick one only if you mean the partner to see it.</p>
-        <div className="grid grid-cols-1 gap-x-3 min-[460px]:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-3 min-[700px]:grid-cols-2">
           {PROJECTION_KEYS.map((k) => (
             <label key={k} className="flex min-h-11 items-center gap-2 text-footnote">
               <input type="checkbox" checked={discOf(cur).includes(k)} onChange={(e) => setShown((s) => ({ ...s, [cur.id]: e.target.checked ? [...discOf(cur).filter((x) => x !== k), k] : discOf(cur).filter((x) => x !== k) }))} />
