@@ -49,7 +49,7 @@ export default function DesignStudio({ layouts, plans, initialRoom = null }: { l
     if (!open || !roomId) return { rows: [], note: null };
     if (!supabase) return { rows: [], note: "The studio can't be reached right now." };
     try { return { rows: await S.listDesigns(supabase, roomId), note: null }; }
-    catch (e) { const m = (e as { message?: string })?.message; return { rows: [], note: S.missing(m) ? S.NOT_YET : failureOr(e as Error, "Designs couldn't be loaded just now.") }; }
+    catch (e) { return { rows: [], note: failureOr(e as Error, "Designs couldn't be loaded just now.") }; }
   }, [open, roomId]);
   const list = useAsyncData(read, [read]);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -66,7 +66,7 @@ export default function DesignStudio({ layouts, plans, initialRoom = null }: { l
       const doc = fromLayout(room, `${room.name} — design ${rows.length + 1}`);
       const id = await S.createDesign(supabase, { name: doc.name, layoutId: room.id, planId: planFor, doc, note: "Started from The store's room" });
       setChosen(id); await list.reload();
-    } catch (e) { setErr(S.missing((e as { message?: string })?.message) ? S.NOT_YET : failureOr(e as Error, "Couldn't start a design.")); }
+    } catch (e) { setErr(failureOr(e as Error, "Couldn't start a design.")); }
     setBusy(false);
   };
 
@@ -148,7 +148,7 @@ function Editor({ design, data, headDoc, plans, reload, onOpen }: { design: S.De
     return true;
   }, [h.present]);
   const undo = () => setH(H.undo), redo = () => setH(H.redo);
-  const fail = (e: unknown, words: string) => { const m = (e as { message?: string })?.message; setMsg((e as { code?: string })?.code === "head_moved" ? S.HEAD_MOVED : S.missing(m) ? S.NOT_YET : failureOr(e as Error, words)); haptic("error"); };
+  const fail = (e: unknown, words: string) => { setMsg((e as { code?: string })?.code === "head_moved" ? S.HEAD_MOVED : failureOr(e as Error, words)); haptic("error"); };
   const act = async (f: () => Promise<void>, words: string) => { if (!sb) return; setBusy(true); try { await f(); } catch (e) { fail(e, words); } setBusy(false); };
 
   // ── the record ──
