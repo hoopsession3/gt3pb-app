@@ -3419,8 +3419,8 @@ function Bookings() {
     if (r.status === "new") setStatus(r.id, "contacted");
   };
   // The bridge, outbound direction: one tap turns a request into a pursuit on the pipeline —
-  // account from the requester (reused if we already know them), stage "warm" (they opened the
-  // conversation), and the request context as the first pursuit-trail entry. The request itself
+  // account from the requester (reused if we already know them), stage "engagement" (they opened the
+  // conversation — 0485's word for what 0265 called "warm"), and the request context as the first pursuit-trail entry. The request itself
   // stays here, linked, so the button can't double-promote.
   //
   // It said "talking" until 2026-10-04 — a stage 0265 retired in August (its own map: talking →
@@ -3449,7 +3449,7 @@ function Bookings() {
         vendorId = res.id;
       }
       const { data: opp, error: oppErr } = await supabase.from("opportunities").insert({
-        vendor_id: vendorId, stage: "warm", source: "inbound",
+        vendor_id: vendorId, stage: "engagement", source: "inbound",
         next_step: "Reply to their request", created_by: user.id,
       }).select("id").single();
       if (oppErr) { toast(failureWords(oppErr, "Couldn't open the opportunity"), "error"); return; }
