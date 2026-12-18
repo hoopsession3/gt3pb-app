@@ -104,6 +104,7 @@ const ROUTES = [
   { path: "/display", must: [], soft: true },       // signage kiosk — bespoke by design, reachability only
   { path: "/vision", must: [], soft: true },        // R52: the roadmap and the store — crew-only (guest → wall)
   { path: "/present", must: [], soft: true },       // R52: a private link to the plan — its token in the fragment
+  { path: "/vision/deal", must: [], soft: true },   // 0485: a deal, worked in one place — owners and admins only (guest → sign in)
   // Four public routes this harness had never visited (found 2026-10-02 while measuring every
   // route at phone width): the merch shop, the Primal index, and the two legal pages.
   { path: "/shop", must: ["k-mast"] },

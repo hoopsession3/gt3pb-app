@@ -40,7 +40,8 @@ ok("what it leaves out that it could have carried: the asks, a plan's money, res
 // The never-sent claims, held to the payload function (its latest definition).
 const migs = (await import("node:fs")).readdirSync(join(ROOT, "supabase/migrations")).filter((f) => f.endsWith(".sql")).sort();
 // 0478 wraps the payload (renamed _0467) to add pictures: the allow-list checked here is the last definition that is not a wrapper
-const fileOf = migs.filter((m) => /create or replace function public\.vision_share_payload\(/.test(read(`supabase/migrations/${m}`)) && !/public\.vision_share_payload_0467\(s\)/.test(read(`supabase/migrations/${m}`))).at(-1);
+// (0485 wraps it again, renamed _0478: any file whose definition is a wrapper — it calls an earlier _04NN — is passed over)
+const fileOf = migs.filter((m) => /create or replace function public\.vision_share_payload\(/.test(read(`supabase/migrations/${m}`)) && !/public\.vision_share_payload_04\d\d\(s\)/.test(read(`supabase/migrations/${m}`))).at(-1);
 const src = read(`supabase/migrations/${fileOf}`), body = src.slice(src.lastIndexOf("create or replace function public.vision_share_payload("), src.indexOf("$$;", src.lastIndexOf("create or replace function public.vision_share_payload(")));
 const needs = /'needs', case when[\s\S]*?jsonb_build_object\(([^)]*)\)/.exec(body)?.[1] ?? "", items = /'items', coalesce\(\(select jsonb_agg\(jsonb_build_object\(([\s\S]*?)\) order by i\.sort/.exec(body)?.[1] ?? "", rooms = /'layouts', coalesce\(\(select jsonb_agg\(jsonb_build_object\(([\s\S]*?)'items'/.exec(body)?.[1] ?? "";
 ok(`"notes on needs, and who owns them" — the payload (${fileOf}) names a need's label, kind and dates only`, /'label', n\.label, 'kind', n\.kind, 'due_on', n\.due_on, 'done_on', n\.done_on, 'sort', n\.sort/.test(needs) && !/note|owner/.test(needs), needs);

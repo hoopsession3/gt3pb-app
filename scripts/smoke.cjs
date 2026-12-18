@@ -5730,8 +5730,8 @@ ok("no status = not active", PL.planActive({ plan: "pro", billing_status: null, 
     && !/status: "picked_up"/.test(act));
   ok("held delivery: an order no longer held is not silently 'marked picked up' — only one already delivered counts as done",
     /if \(\(now\.data as \{ status: string \} \| null\)\?\.status !== "delivered"\) throw new Error/.test(act));
-  ok("pipeline: a promoted booking request opens at 'warm' — 'talking' was retired by 0265, so every promote failed",
-    /from\("opportunities"\)\.insert\(\{\s*vendor_id: vendorId, stage: "warm", source: "inbound"/.test(crew) && !/stage: "talking"/.test(crew));
+  ok("pipeline: a promoted booking request opens at 'engagement' (0485's word for 0265's 'warm') — 'talking' was retired by 0265, so every promote failed",
+    /from\("opportunities"\)\.insert\(\{\s*vendor_id: vendorId, stage: "engagement", source: "inbound"/.test(crew) && !/stage: "talking"/.test(crew) && !/stage: "warm"/.test(crew));
   const BM = require("../.smoke/brewMath.js");
   ok("brew: what is over — served, dumped, discarded — is one list, and it is the table's words",
     JSON.stringify(BM.BATCH_OVER) === JSON.stringify(["served", "dumped", "discarded"]) && BM.BATCH_OVER_IN === "(served,dumped,discarded)"

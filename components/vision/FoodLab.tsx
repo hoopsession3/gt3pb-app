@@ -100,7 +100,7 @@ function Item({ it, recipes, isOwner, open, onOpen, run }: { it: FoodItem; recip
           <label className="prod-f"><span>Where that price came from</span><input value={source} maxLength={300} placeholder="e.g. owner's assumption" onChange={(e) => setSource(e.target.value)} /></label>
         </div>
         <fieldset className="flex flex-wrap gap-x-3 gap-y-1 border-0 p-0 m-0"><legend className="vz-card-s mb-1">Allergens it contains (the nine major)</legend>
-          {ALLERGENS.map((a) => <label key={a} className="flex items-center gap-1.5"><input type="checkbox" checked={allergens.includes(a)} onChange={(e) => setAllergens(e.target.checked ? [...allergens, a] : allergens.filter((x) => x !== a))} /><span>{ALLERGEN_WORD[a]}</span></label>)}
+          {ALLERGENS.map((a) => <label key={a} className="flex min-h-11 items-center gap-1.5"><input type="checkbox" checked={allergens.includes(a)} onChange={(e) => setAllergens(e.target.checked ? [...allergens, a] : allergens.filter((x) => x !== a))} /><span>{ALLERGEN_WORD[a]}</span></label>)}
         </fieldset>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn-sec btn-sm" disabled={priceBad || (cents != null && !source.trim())} onClick={() => void run("save it", sb.from("food_items").update({ target_price_cents: cents, price_source: cents == null ? null : source.trim(), allergens }).eq("id", it.id), "Saved.")}>Save</button>
@@ -148,7 +148,7 @@ function Recipes({ it, recipes, isOwner, run }: { it: FoodItem; recipes: FoodRec
             <label className="prod-f"><span>Component</span><input value={r.name} maxLength={80} onChange={(e) => put(k, { name: e.target.value })} /></label>
             <label className="prod-f"><span>Raw grams</span><input value={r.raw_g || ""} inputMode="decimal" onChange={(e) => put(k, { raw_g: Number(e.target.value) || 0 })} /></label>
             <label className="prod-f"><span>Cost per kg ($)</span><input value={r.cost_cents_per_kg != null ? String(r.cost_cents_per_kg / 100) : ""} inputMode="decimal" onChange={(e) => put(k, { cost_cents_per_kg: e.target.value.trim() ? Math.round(Number(e.target.value) * 100) : null })} /></label>
-            <label className="prod-f"><span>Where that cost came from</span><input value={r.cost_source ?? ""} maxLength={200} placeholder="a quote, a receipt, a lot" onChange={(e) => put(k, { cost_source: e.target.value })} /></label>
+            <label className="prod-f"><span>Where that cost came from</span><input value={r.cost_source ?? ""} maxLength={200} placeholder="a receipt" onChange={(e) => put(k, { cost_source: e.target.value })} /></label>
           </div>
         ))}
         <button type="button" className="btn-ter self-start" onClick={() => setRows((rs) => [...rs, { name: "", raw_g: 0 }])}>Add a component</button>

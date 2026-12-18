@@ -27,7 +27,7 @@ import { mkdirSync, existsSync, writeFileSync, readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { createRequire } from "node:module";
 import { startFakebase } from "./fixtures/fakebase.mjs";
-import { seedConsoleWorld, OWNER } from "./fixtures/consoleWorld.mjs";
+import { seedConsoleWorld, OWNER, DEAL_OPP } from "./fixtures/consoleWorld.mjs";
 import { PRIMARIES } from "./fixtures/primaryActions.mjs";
 
 const require = createRequire(import.meta.url);
@@ -164,7 +164,23 @@ const VISITS = [
   // IMS7-D: the room's library assets under the startup lines, opened — the five figures and a person's answers.
   { key: "vision-money-fixtures", on: ["iphone-se", "iphone-17", "ipad-11", "desktop"], path: "/vision", ready: ".vz-board", clicks: ["Plans", "A bar inside a gym, phase 1", "Money", "Fixtures in its room"], drawn: "details[open] .xl-specs", long: true },
   { key: "vision-money-drill", path: "/vision", ready: ".vz-board", clicks: ["Plans", "A bar inside a gym, phase 1", "Money", "Cost to open:"], drawn: ".vz-formula code", long: false },
+  // 0485 — A DEAL, WORKED: Business → Pipeline → a deal → what it knows, a meeting imported, its models, the offering
+  // library, the planner side by side, the proposal previewed from the link's own answer and shown as the partner will see
+  // it — as the owner, on a phone, with the stand-in "Partner A" (consoleWorld). Run in this order: the planner's visit
+  // saves the figures the proposal then shows.
+  { key: "deal-pipeline", path: "/crew?s=plan&t=leads", ready: ".pipe-card", clicks: ["Partner A"], drawn: ".pipe-card", long: true },
+  { key: "deal-facts", path: `/vision/deal?o=${DEAL_OPP}`, ready: "#deal-app", drawn: "#deal-part .vz-card", long: true },
+  { key: "deal-import", path: `/vision/deal?o=${DEAL_OPP}`, ready: "#deal-app", clicks: ["Import meeting notes"], act: "meeting", drawn: "[role=dialog] .vz-card", long: false },
+  { key: "deal-models", path: `/vision/deal?o=${DEAL_OPP}`, ready: "#deal-app", clicks: ["Models"], drawn: "#deal-part .vz-card", long: true },
+  { key: "deal-model-open", path: `/vision/deal?o=${DEAL_OPP}&tab=models`, ready: "#deal-app", clicks: ["Long-term café"], drawn: "#deal-part section[aria-label='Staffing']", long: true },
+  { key: "deal-offerings", path: `/vision/deal?o=${DEAL_OPP}`, ready: "#deal-app", clicks: ["Offerings"], drawn: "#deal-part .vz-card", long: true },
+  { key: "deal-planner", path: `/vision/deal?o=${DEAL_OPP}`, ready: "#deal-app", clicks: ["Planner"], then: ["Save the figures"], drawn: "#deal-part .vz-cmp td", long: true },
+  { key: "deal-proposal", path: `/vision/deal?o=${DEAL_OPP}`, ready: "#deal-app", clicks: ["Proposal", "Preview the proposal"], drawn: "#deal-part [aria-label$=': the proposal']", long: true },
+  { key: "deal-present", path: `/vision/deal?o=${DEAL_OPP}&tab=proposal`, ready: "#deal-app", clicks: ["Preview the proposal", "See it as they will"], until: { click: "Next", sel: ".vp-slide [aria-label$=': the proposal']" }, drawn: ".vp-slide [aria-label$=': the proposal']", long: false },
+  { key: "deal-present-compare", path: `/vision/deal?o=${DEAL_OPP}&tab=proposal`, ready: "#deal-app", clicks: ["Preview the proposal", "See it as they will"], until: { click: "Next", sel: ".vp-slide .vz-cmp" }, drawn: ".vp-slide .vz-cmp td", long: false },
 ];
+// Stand-in notes for the meeting import (deal-import): headings and bullets, the way they're typed.
+const DEAL_NOTES = "# Walkthrough with Partner A\nDate: 12/16\n\n## Decisions\n- Start with weekday mornings only\n\n## Open questions\n- Who holds the health permit?\n- Is there a 3-compartment sink?\n\n## Action items\n- [ ] Send the menu draft by 12/20 @ryan\n\n## Requirements\n- Sales must reconcile in their Square POS\n\nNext steps\n1. We propose a 12% revenue share";
 const DB_PORT = 54329, PORT = 3219;
 const DB_URL = `http://127.0.0.1:${DB_PORT}`, BASE = `http://127.0.0.1:${PORT}`;
 const ANON = "fixture-anon-not-a-key";
@@ -559,6 +575,10 @@ try {
       // A slide found by stepping to it (the presenter's slides shift as the plan grows): Next until it's there.
       if (v.until) for (let k = 0; k < 20 && !(await page.$(v.until.sel)); k++) await tap(v.until.click);
       for (const c of v.then ?? []) await tap(c);
+      if (v.act === "meeting") {   // 0485: paste the stand-in notes and read them — the review step is what's drawn
+        await page.locator("textarea[aria-label=\"The meeting's notes\"]").fill(DEAL_NOTES).catch(() => {});
+        await tap("Read the notes");
+      }
       if (v.act === "details") {
         const desk = d.kind === "desktop";
         const boxOf = async (q) => page.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return b.width && b.height ? { x: b.left, y: b.top, w: b.width, h: b.height } : null; }, q);

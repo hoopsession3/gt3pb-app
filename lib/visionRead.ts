@@ -1,6 +1,7 @@
 // READING AND WRITING THE VISION (R52, 0447). The console reads the four tables (staff, under RLS); a shared link reads
 // vision_shared(token) — the one door for someone outside — and both arrive as the same shape (Vision), so the board,
 // the store and the presenter draw them the same way.
+import type { PublicProposal } from "./dealProposal";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { allowedKind, type Ask, type Item, type Layout, type Pillar, type Program } from "./vision";
 import { DEALS, FORMATS, NEED_KINDS, PLAN_STATUSES, type Dep, type Need, type Plan, type PlanImage } from "./visionPlans";
@@ -106,7 +107,10 @@ export function toVision(data: unknown): Vision {
   const cases: Record<string, PlanCase> = {};
   for (const r of j.plans ?? []) { const c = toCase(r.money as Parameters<typeof toCase>[0], r.research ?? [], r.risks ?? []); if (c) cases[String(r.id)] = c; }
   // A link reads only the plans marked to show (0448); before 0448 the door had none, and says nothing of them.
-  const plans = (j.plans ?? []).map((r) => ({ ...toPlan(r), shareable: true, images: toImages((r as { images?: unknown }).images) }));
+  // 0485: a plan whose operating model is approved carries its proposal — the customer's words and only what was disclosed.
+  // Kept as sent here and read field by field (lib/dealProposal toProposal) where it's drawn, in the slides loaded only for
+  // a link that carries one — so no other link's presenter downloads the proposal's code (/present's weight ceiling).
+  const plans = (j.plans ?? []).map((r) => ({ ...toPlan(r), shareable: true, images: toImages((r as { images?: unknown }).images), proposal: proposalAsSent((r as { proposal?: unknown }).proposal) }));
   return {
     label: j.label, showAsks: j.show_asks !== false, expiresAt: j.expires_at ?? null, plansReady: true,
     plans,
@@ -120,6 +124,11 @@ export function toVision(data: unknown): Vision {
 }
 
 /** 0478: a plan's pictures as a link carries them — only an image data: URL is drawn; anything else is dropped. */
+/** A proposal on a link, as sent: an object naming its model, or none. Its fields are read where it's drawn. */
+function proposalAsSent(v: unknown): PublicProposal | null {
+  return v && typeof v === "object" && !Array.isArray(v) && typeof (v as { model_id?: unknown }).model_id === "string" ? (v as PublicProposal) : null;
+}
+
 export function toImages(v: unknown): PlanImage[] {
   return (Array.isArray(v) ? v : []).flatMap((r) => {
     const x = (r ?? {}) as Row; const src = typeof x.src === "string" ? x.src : "";

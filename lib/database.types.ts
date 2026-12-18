@@ -3392,6 +3392,268 @@ export type Database = {
         }
         Relationships: []
       }
+      deal_facts: {
+        Row: {
+          id: string
+          tenant_id: string
+          opportunity_id: string
+          kind: string
+          title: string
+          body: string | null
+          provenance: string
+          topic: string | null
+          status: string
+          due_on: string | null
+          url: string | null
+          role: string | null
+          email: string | null
+          phone: string | null
+          meeting_note_id: string | null
+          offering_id: string | null
+          sort: number
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id?: string
+          opportunity_id: string
+          kind: string
+          title: string
+          body?: string | null
+          provenance?: string
+          topic?: string | null
+          status?: string
+          due_on?: string | null
+          url?: string | null
+          role?: string | null
+          email?: string | null
+          phone?: string | null
+          meeting_note_id?: string | null
+          offering_id?: string | null
+          sort?: number
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          opportunity_id?: string
+          kind?: string
+          title?: string
+          body?: string | null
+          provenance?: string
+          topic?: string | null
+          status?: string
+          due_on?: string | null
+          url?: string | null
+          role?: string | null
+          email?: string | null
+          phone?: string | null
+          meeting_note_id?: string | null
+          offering_id?: string | null
+          sort?: number
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deal_facts_meeting_note_id_fkey"
+            columns: ["meeting_note_id"]
+            isOneToOne: false
+            referencedRelation: "meeting_notes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_facts_offering_id_fkey"
+            columns: ["offering_id"]
+            isOneToOne: false
+            referencedRelation: "offerings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_facts_opportunity_id_fkey"
+            columns: ["opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "opportunities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_facts_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      deal_model_offerings: {
+        Row: {
+          id: string
+          tenant_id: string
+          model_id: string
+          offering_id: string
+          mix_pct: number | null
+          sort: number
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id?: string
+          model_id: string
+          offering_id: string
+          mix_pct?: number | null
+          sort?: number
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          model_id?: string
+          offering_id?: string
+          mix_pct?: number | null
+          sort?: number
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deal_model_offerings_model_id_fkey"
+            columns: ["model_id"]
+            isOneToOne: false
+            referencedRelation: "deal_models"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_model_offerings_offering_id_fkey"
+            columns: ["offering_id"]
+            isOneToOne: false
+            referencedRelation: "offerings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_model_offerings_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      deal_models: {
+        Row: {
+          id: string
+          tenant_id: string
+          opportunity_id: string
+          plan_id: string
+          label: string
+          kind: string
+          alternative: boolean
+          public_title: string | null
+          status: string
+          approved_at: string | null
+          approved_by: string | null
+          summary: string | null
+          hours: Json
+          staffing: Json
+          equipment: Json
+          prep: Json
+          expenses: Json
+          terms: Json
+          assumptions: Json
+          projection: Json
+          disclose: string[]
+          show_prices: boolean
+          design_ref: string | null
+          sort: number
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id?: string
+          opportunity_id: string
+          plan_id: string
+          label: string
+          kind?: string
+          alternative?: boolean
+          public_title?: string | null
+          status?: string
+          approved_at?: string | null
+          approved_by?: string | null
+          summary?: string | null
+          hours?: Json
+          staffing?: Json
+          equipment?: Json
+          prep?: Json
+          expenses?: Json
+          terms?: Json
+          assumptions?: Json
+          projection?: Json
+          disclose?: string[]
+          show_prices?: boolean
+          design_ref?: string | null
+          sort?: number
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          opportunity_id?: string
+          plan_id?: string
+          label?: string
+          kind?: string
+          alternative?: boolean
+          public_title?: string | null
+          status?: string
+          approved_at?: string | null
+          approved_by?: string | null
+          summary?: string | null
+          hours?: Json
+          staffing?: Json
+          equipment?: Json
+          prep?: Json
+          expenses?: Json
+          terms?: Json
+          assumptions?: Json
+          projection?: Json
+          disclose?: string[]
+          show_prices?: boolean
+          design_ref?: string | null
+          sort?: number
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deal_models_opportunity_id_fkey"
+            columns: ["opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "opportunities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_models_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: true
+            referencedRelation: "vision_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_models_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       deals: {
         Row: {
           id: string
@@ -4766,6 +5028,7 @@ export type Database = {
           origin_note_id: string | null
           initiative_id: string | null
           field_op_id: string | null
+          opportunity_id: string | null
         }
         Insert: {
           id?: string
@@ -4795,6 +5058,7 @@ export type Database = {
           origin_note_id?: string | null
           initiative_id?: string | null
           field_op_id?: string | null
+          opportunity_id?: string | null
         }
         Update: {
           id?: string
@@ -4824,6 +5088,7 @@ export type Database = {
           origin_note_id?: string | null
           initiative_id?: string | null
           field_op_id?: string | null
+          opportunity_id?: string | null
         }
         Relationships: [
           {
@@ -4859,6 +5124,13 @@ export type Database = {
             columns: ["meeting_note_id"]
             isOneToOne: false
             referencedRelation: "meeting_notes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_tasks_opportunity_id_fkey"
+            columns: ["opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "opportunities"
             referencedColumns: ["id"]
           },
           {
@@ -7619,6 +7891,138 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "offer_letters_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      offering_items: {
+        Row: {
+          id: string
+          tenant_id: string
+          offering_id: string
+          ref_kind: string
+          product_id: string | null
+          food_item_id: string | null
+          subscription_key: string | null
+          deal_id: string | null
+          qty: number
+          sort: number
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id?: string
+          offering_id: string
+          ref_kind: string
+          product_id?: string | null
+          food_item_id?: string | null
+          subscription_key?: string | null
+          deal_id?: string | null
+          qty?: number
+          sort?: number
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          offering_id?: string
+          ref_kind?: string
+          product_id?: string | null
+          food_item_id?: string | null
+          subscription_key?: string | null
+          deal_id?: string | null
+          qty?: number
+          sort?: number
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "offering_items_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "offering_items_food_item_id_fkey"
+            columns: ["food_item_id"]
+            isOneToOne: false
+            referencedRelation: "food_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "offering_items_offering_id_fkey"
+            columns: ["offering_id"]
+            isOneToOne: false
+            referencedRelation: "offerings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "offering_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "offering_items_subscription_key_fkey"
+            columns: ["subscription_key"]
+            isOneToOne: false
+            referencedRelation: "subscription_plans"
+            referencedColumns: ["key"]
+          },
+          {
+            foreignKeyName: "offering_items_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      offerings: {
+        Row: {
+          id: string
+          tenant_id: string
+          name: string
+          family: string
+          blurb: string | null
+          status: string
+          sort: number
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id?: string
+          name: string
+          family: string
+          blurb?: string | null
+          status?: string
+          sort?: number
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          name?: string
+          family?: string
+          blurb?: string | null
+          status?: string
+          sort?: number
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "offerings_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
@@ -14956,6 +15360,14 @@ export type Database = {
         { Args: Record<PropertyKey, never>; Returns: string }
       customers_total:
         { Args: Record<PropertyKey, never>; Returns: number }
+      deal_model_public:
+        { Args: { m: Database["public"]["Tables"]["deal_models"]["Row"] | null }; Returns: Json }
+      deal_proposal_gate:
+        { Args: { pub: Json | null; m: Database["public"]["Tables"]["deal_models"]["Row"] | null }; Returns: Json }
+      deal_rows_kept:
+        { Args: { pub: Json | null; cur: Json | null }; Returns: Json }
+      deal_rows_ok:
+        { Args: { j: Json | null; n: number | null }; Returns: boolean }
       decide_on_offer:
         { Args: { p_id: string | null; p_action: string | null; p_note?: string | null }; Returns: Database["public"]["Tables"]["offer_letters"]["Row"] }
       design_publish:
@@ -15366,11 +15778,15 @@ export type Database = {
         { Args: { s: Database["public"]["Tables"]["vision_shares"]["Row"] | null }; Returns: Json }
       vision_share_live_0472:
         { Args: { s: Database["public"]["Tables"]["vision_shares"]["Row"] | null }; Returns: Json }
+      vision_share_live_0478:
+        { Args: { s: Database["public"]["Tables"]["vision_shares"]["Row"] | null }; Returns: Json }
       vision_share_material:
         { Args: { p: Json | null; p_tenant: string | null }; Returns: string[] }
       vision_share_payload:
         { Args: { s: Database["public"]["Tables"]["vision_shares"]["Row"] | null }; Returns: Json }
       vision_share_payload_0467:
+        { Args: { s: Database["public"]["Tables"]["vision_shares"]["Row"] | null }; Returns: Json }
+      vision_share_payload_0478:
         { Args: { s: Database["public"]["Tables"]["vision_shares"]["Row"] | null }; Returns: Json }
       vision_share_preview:
         { Args: { p_share?: string | null; p_draft?: Json | null }; Returns: Json }

@@ -331,6 +331,9 @@ export const ROUTE = {
   "/texts":         { depth: 2, tap: 44, text: 11 },
   "/c/WELCOME":     { depth: 2, tap: 49, text: 11 },
   "/primal/l/hydration-basics": { depth: 1, tap: 44, text: 11 },
+  // 2026-12-18 (0485, a deal worked in one place — every screen a route): /vision/deal, owners and admins only; measured
+  // on the smoke build, signed out (the same numbers /vision measures there).
+  "/vision/deal":   { depth: 0, tap: 49, text: 32 },
 };
 
 // ── THE SAME ROUTES, ON PRODUCTION, WITH DATA — read by scripts/verify.prod.mjs ─────────────────
@@ -814,6 +817,7 @@ export const WEIGHT = {
   "/texts":                    { js: 262, css: 90, chunks: 16 },   // 2026-12-17: first measured (every screen a route)
   "/c/WELCOME":                { js: 261, css: 90, chunks: 16 },
   "/primal/l/hydration-basics": { js: 267, css: 94, chunks: 16 },
+  "/vision/deal":              { js: 266, css: 90, chunks: 16 },   // 2026-12-18: first measured (0485 — every screen a route); the deal app is one lazy chunk
   "/crew":                     { js: 448, css: 90, chunks: 20 },  // 2026-12-16 (the lifecycle round): +1 KB more — lib/eventLive's window, tiebreak and Square time (eventForSale, squarePaidAt), the one rule the screens, the Pass and the webhook share. (the readiness round): +1 KB script — lib/eventLive (live is derived), EndEventLine (End event) and the vision's doors in Business
 };
 

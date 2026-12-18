@@ -1,5 +1,6 @@
 "use client";
 
+import { STAGES as DEAL_STAGES } from "@/lib/dealStages";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -864,10 +865,7 @@ const SRC: Record<EditKind, { table: string; nameCol: string; dateCol: string; d
 };
 // Stage/status vocabularies mirrored from each kind's own surface (PipelinePanel STAGES, Bookings
 // STATUSES) so the calendar's quick editor and the full surface can never offer different words.
-const PIPE_STAGES: { key: string; label: string }[] = [
-  { key: "lead", label: "Lead" }, { key: "warm", label: "Warm" }, { key: "sampled", label: "Sampled" },
-  { key: "pilot", label: "Pilot" }, { key: "live", label: "Live" }, { key: "expand", label: "Expand" }, { key: "lost", label: "Lost" },
-];
+const PIPE_STAGES: { key: string; label: string }[] = DEAL_STAGES.map((s) => ({ key: s.key, label: s.label }));
 const LEAD_STATUSES = ["new", "contacted", "booked", "declined"] as const;
 // What CalEdit's Save writes, across its kinds — the fields whose change is unsaved. A key a kind does
 // not have reads as blank both ways and never counts.

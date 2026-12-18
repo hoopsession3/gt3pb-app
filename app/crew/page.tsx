@@ -3459,8 +3459,8 @@ function Bookings() {
     if (r.status === "new") setStatus(r.id, "contacted");
   };
   // The bridge, outbound direction: one tap turns a request into a pursuit on the pipeline —
-  // account from the requester (reused if we already know them), stage "warm" (they opened the
-  // conversation), and the request context as the first pursuit-trail entry. The request itself
+  // account from the requester (reused if we already know them), stage "engagement" (they opened the
+  // conversation — 0485's word for what 0265 called "warm"), and the request context as the first pursuit-trail entry. The request itself
   // stays here, linked, so the button can't double-promote.
   //
   // It said "talking" until 2026-10-04 — a stage 0265 retired in August (its own map: talking →
@@ -3489,7 +3489,7 @@ function Bookings() {
         vendorId = res.id;
       }
       const { data: opp, error: oppErr } = await supabase.from("opportunities").insert({
-        vendor_id: vendorId, stage: "warm", source: "inbound",
+        vendor_id: vendorId, stage: "engagement", source: "inbound",
         next_step: "Reply to their request", created_by: user.id,
       }).select("id").single();
       if (oppErr) { toast(failureWords(oppErr, "Couldn't open the opportunity"), "error"); return; }
@@ -5949,11 +5949,11 @@ export default function AdminPage() {
               chrome round, approved): the ✦ that floated over every crew screen lives here, beside search.
               The frame (desktop, iPad) keeps the floating button and does not draw this one; the desk (2026-10-09,
               redesign 5) draws this one, and nothing floats over its canvas. */}
-          <IconButton icon="sparkles" label="Quick actions — run a copilot, ask GT3, take a note, or log a purchase" className="frame:hidden! desk:inline-flex!" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event("gt3-quick-do"))} />
+          <IconButton icon="sparkles" label="Quick actions — run a copilot, ask GT3, take a note, or log a purchase" className="frame:hidden! desk:inline-flex!" size="size-11" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event("gt3-quick-do"))} />
           {/* Jump — touch entry to the command palette (⌘K on a keyboard). */}
-          <IconButton icon="search" label="Jump to a section, recent, or action" hint="⌘K" onClick={() => window.dispatchEvent(new Event("gt3-open-cmdk"))} />
+          <IconButton icon="search" label="Jump to a section, recent, or action" size="size-11" hint="⌘K" onClick={() => window.dispatchEvent(new Event("gt3-open-cmdk"))} />
           {/* Inbox — the one place everything that needs you rolls up (flags + needs-you), from any screen. */}
-          <IconButton icon="bell" label={hdrToday.length ? `Inbox — ${hdrToday.length} today` : "Inbox"} badge={hdrToday.length} crit={hdrTodayCrit > 0} onClick={() => setInboxOpen(true)} />
+          <IconButton icon="bell" label={hdrToday.length ? `Inbox — ${hdrToday.length} today` : "Inbox"} badge={hdrToday.length} crit={hdrTodayCrit > 0} size="size-11" onClick={() => setInboxOpen(true)} />
         </div>
       </div>
       {guide && <SectionGuide allowed={allowed} current={sec} start={guide === "start"} onGo={setSection} onClose={() => setGuide(null)} />}

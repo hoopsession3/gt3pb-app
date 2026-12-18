@@ -32,6 +32,20 @@ Maturity terms: **production** means it's live on `main` and has its own checks.
 - **Recipes** with versions, publish and restore (0476 / 0477).
 - **Public menu** (`/menu`, `/api/menu`): the catalog's drinks, words and prices.
 
+## The deal workspace (branch `deal-pipeline`, migration 0485 held — prototype until it is applied)
+
+Business → Plan → Leads → a pipeline card → **Open the deal** (`/vision/deal?o=<opportunity>`, `components/deal/*`). One screen per opportunity, owners and admins:
+
+| Part | What it is | Where | Use it for |
+|---|---|---|---|
+| Stages | The pipeline's stages widened: lead → initial engagement → discovery → solution development → proposal submitted → negotiation → agreement → operational launch, then live / expand (+ lost). Old rows moved warm→engagement, sampled→discovery, pilot→launch; the database maps the old words on every write | `lib/dealStages.ts`, `components/PipelinePanel.tsx`, 0485 | Where a commercial deal stands |
+| Deal | Contacts, requirements, open questions, decisions, dependencies, next actions, documents (links) and proposed offerings — each with its provenance (customer-confirmed / GT3 assumption / proposed term / unresolved) and topic; meetings (`meeting_notes`) and their tasks (`event_tasks`) | `components/deal/DealFacts.tsx`, `lib/dealFacts.ts`, `deal_facts` | What the deal stands on, and what's still open |
+| Meeting import | Pasted notes → a deterministic reader (headings, bullets, checkboxes, dates, @owners, topics like permitting, food handling, commissary, POS) → a review step → saved as a meeting, its facts and its tasks. The paid model path stays behind the governed AI gateway (paused) | `lib/meetingParse.ts`, `components/deal/MeetingImport.tsx` | Turning a meeting into work |
+| Models | Operating models (long-term café, recurring pop-ups, phased…; "our proposed alternative"), each **a plan of the vision's** plus its menu, staffing, hours, equipment, prep, expenses, terms and facility concept (the plan's room in The store, its pictures, a Design Studio design id); approval is an owner's | `components/deal/DealModels.tsx`, `deal_models` | The options to put to a partner |
+| Offerings | The offering library — composed by reference from products, food items, subscription plans and the deal catalog; prices and costs always read from their own tables and costing | `lib/offerings.ts`, `components/deal/OfferingLibrary.tsx`, `offerings`, `offering_items` | What a model's menu is made of |
+| Planner | Every model side by side with editable, provenance-labelled assumptions: startup, revenue, ingredients, labour, recurring, revenue share, contribution and margin, break-even (units a day, weeks) | `lib/dealPlanner.ts`, `components/deal/DealPlanner.tsx` | Choosing and pricing the options |
+| Proposal | The approved models on the Deal Room's link under the publication contract: the customer's words, menu, hours, terms and comparison; internal costs, margins and labour only where a row or figure is marked disclosable (`lib/dealProposal.ts leaksIn` checks every preview). Publish is an owner's | `components/deal/DealProposal.tsx`, `components/vision/ProposalCards.tsx`, 0485's `vision_share_payload` | Sending a partner the proposal |
+
 ## Prototypes (not released)
 
 - **Showroom renderer** (2026-12-15, local only): a three.js presentation renderer that dresses a studio room's own items as modelled fixtures, with materials, lighting, shadows and GT3 signage. It reads the same layout data as The store.

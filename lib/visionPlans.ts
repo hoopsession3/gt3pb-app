@@ -9,6 +9,7 @@
 import type { Ask, Layout } from "./vision";
 import { askTotals, roomStats } from "./vision";
 import { localToday } from "./dates";
+import type { PublicProposal } from "./dealProposal";
 
 export const FORMATS = ["gym_bar", "kiosk", "partner_menu", "pop_up", "storefront_lease", "storefront_buy", "shared_space", "other"] as const;
 export type Format = (typeof FORMATS)[number];
@@ -66,6 +67,8 @@ export type Plan = {
   customer?: string | null; market?: string | null; positioning?: string | null;
   /** 0478: its pictures on a link — each labelled for what it is (a concept, a photo of the space, a render of the design). */
   images?: PlanImage[];
+  /** 0485: on a link, the approved operating model's proposal (lib/dealProposal — the customer's words, and only what was disclosed). */
+  proposal?: PublicProposal | null;
 };
 export type Need = { id?: string; plan_id: string; label: string; kind: NeedKind; owner: string | null; due_on: string | null; done_on: string | null; note: string | null; sort: number };
 export type Dep = { plan_id: string; needs_plan_id: string };

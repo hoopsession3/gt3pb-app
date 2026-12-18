@@ -118,7 +118,8 @@ export function IconButton({ icon, label, onClick, badge, crit, size, className,
   onClick: () => void;
   badge?: number | null;
   crit?: boolean;
-  size?: "sm";
+  /** "size-11": 44 as drawn, where its ::after reach can be covered (the console's header, under a deep view's bar) */
+  size?: "sm" | "size-11";
   className?: string;
   /** what a pointer's tooltip adds to the name — a keyboard shortcut, say */
   hint?: string;

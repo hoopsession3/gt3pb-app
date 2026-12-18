@@ -25,6 +25,9 @@ import { scrollMotion } from "@/lib/motion";
 import { wrote } from "@/lib/wrote";
 import { useMinute } from "@/lib/useMinute";
 import { failureWords, plainFailure } from "@/lib/failureWords";
+import Link from "next/link";
+import { btn } from "./Button";
+import { STAGES as DEAL_STAGES, STAGE_COLOR as DEAL_STAGE_COLOR, PURSUIT as DEAL_PURSUIT, OPERATING, stageOf, stageLabel, type Stage as DealStage } from "@/lib/dealStages";
 
 // PIPELINE — the sales funnel (0165). Vendor (the account) × deal (from the owner's catalog,
 // gated per vendor type) × rep × stage. The owner articulates what's on the table in the Deal
@@ -32,28 +35,18 @@ import { failureWords, plainFailure } from "@/lib/failureWords";
 // rides the existing engines: per-opportunity threads, rep-assignment pings via the alerts spine.
 
 export const VENDOR_TYPES = ["gym", "corporate", "cafe", "venue", "school", "market", "other"] as const;
-// THE PLAYBOOK ENUM (0265, 2026-08-03 GT3 Command build): LEAD → WARM → SAMPLED → PILOT → LIVE →
-// EXPAND, + lost as the terminal. The old close-the-deal ladder (prospect…won) couldn't express
-// the business: a LIVE cooler account isn't "won and done" — it's operating, and should EXPAND.
-const STAGES = [
-  { key: "lead", label: "Leads" },
-  { key: "warm", label: "Warm" },
-  { key: "sampled", label: "Sampled" },
-  { key: "pilot", label: "Pilot" },
-  { key: "live", label: "Live" },
-  { key: "expand", label: "Expand" },
-  { key: "lost", label: "Lost" },
-] as const;
-type Stage = (typeof STAGES)[number]["key"];
-// Stage color tokens (2026-08-01, the funnel-shape round): each stage owns a hue, worn as the
-// rail chip's dot, the stage header's dot, and every card's left rail — the same left-rail
-// grammar the company calendar's chips use, so "colored left edge = category" reads app-wide.
-const STAGE_COLOR: Record<Stage, string> = {
-  lead: "#8a8f5a", warm: "#9aa83a", sampled: "#b8902f", pilot: "#c9762b", live: "#5b9a6b", expand: "#3f8f7f", lost: "#9a8f7c",
-};
-// Working funnel vs operating book: pursuit stages feed the pipeline value; live/expand ARE the
-// business (their number is MRR, not pipeline value).
-const PURSUIT: Stage[] = ["lead", "warm", "sampled", "pilot"];
+// THE STAGES (0485, lib/dealStages): the Playbook's enum (0265) widened to the deal's own steps — lead → initial
+// engagement → discovery → solution development → proposal submitted → negotiation → agreement → operational launch —
+// then live/expand, the operating book, and lost as the terminal. A row still on a retired word (warm, sampled, pilot)
+// reads where 0485 moved it (stageOf), so the board is right on either side of the migration.
+const STAGES = DEAL_STAGES;
+type Stage = DealStage;
+// Stage color tokens: each stage owns a hue, worn as the rail chip's dot, the stage header's dot, and every card's left
+// rail — the same left-rail grammar the company calendar's chips use, so "colored left edge = category" reads app-wide.
+const STAGE_COLOR = DEAL_STAGE_COLOR;
+// Working funnel vs operating book: pursuit stages feed the pipeline value; live/expand ARE the business (their number
+// is MRR, not pipeline value).
+const PURSUIT: readonly Stage[] = DEAL_PURSUIT;
 
 type Deal = { id: string; title: string; blurb: string | null; vendor_type: string; price_label: string | null; active: boolean; sort: number; model: string; rate_pct: number | null; monthly_cents: number | null; line: string };
 
@@ -187,7 +180,7 @@ function ActivityDesk({ o, rows, bizAccts, marginPct, onLog, onChanged, onWire }
   const rev = rows.reduce((s, r) => s + (r.revenue_cents ?? 0), 0);
   const band = bandFor(o.category);
   const pb = paybackPct(rev, spend, marginPct);
-  const live = o.stage === "live" || o.stage === "expand";
+  const live = OPERATING.includes(o.stage);
   const wks = live && (o.mrr_cents ?? 0) > 0 && spend > 0 ? paybackWeeks(spend, rev * (marginPct / 100), o.mrr_cents as number, marginPct) : null;
   const num = (s: string) => (s.trim() === "" ? null : Math.max(0, Math.round(Number(s))));
   const cents = (s: string) => (s.trim() === "" ? null : Math.max(0, Math.round(Number(s) * 100)));
@@ -345,7 +338,7 @@ export default function PipelinePanel({ isAdmin }: { isAdmin: boolean }) {
     if (d.error) throw new Error(d.error.message);
     if (v.error) throw new Error(v.error.message);
     return {
-      opps: (o.data as unknown as Opp[]) ?? [],
+      opps: ((o.data as unknown as Opp[]) ?? []).map((x) => ({ ...x, stage: stageOf(x.stage) })),
       deals: (d.data as Deal[]) ?? [],
       vendors: (v.data as Vendor[]) ?? [],
       acts: a.error ? [] : ((a.data as Activity[]) ?? []),
@@ -409,8 +402,9 @@ export default function PipelinePanel({ isAdmin }: { isAdmin: boolean }) {
     if (stage === "live") p.won_at = new Date().toISOString();   // won_at = "went live" on the Playbook enum
     if (stage === "lost") { p.lost_at = new Date().toISOString(); if (lostReason?.trim()) p.lost_reason = lostReason.trim(); }
     await patch(o.id, p);
-    const label = STAGES.find((s) => s.key === stage)?.label ?? stage;
+    const label = stageLabel(stage);
     logActivity(o.id, `→ ${label}${stage === "lost" && p.lost_reason ? ` — ${p.lost_reason}` : ""}`);
+    if (stage === "agreement") toast("Agreement — set up the launch: the deal's tasks and its approved model are on the deal screen.");
     if (stage === "live") {
       const line = o.deals?.line;
       toast(line === "wholesale" || line === "standing" ? "Live — set up the recurring delivery in Live Ops › Delivery, and set the account's MRR."
@@ -549,7 +543,7 @@ export default function PipelinePanel({ isAdmin }: { isAdmin: boolean }) {
   const newVendorType = no.vendorId ? (vendors.find((v) => v.id === no.vendorId)?.vendor_type ?? null) : no.newType;
   const openOpps = opps.filter((o) => (PURSUIT as string[]).includes(o.stage));
   const mineCount = openOpps.filter((o) => o.rep_id === user?.id).length;
-  const liveAccounts = opps.filter((o) => o.stage === "live" || o.stage === "expand");
+  const liveAccounts = opps.filter((o) => OPERATING.includes(o.stage));
   const liveMrr = liveAccounts.reduce((s, o) => s + (o.mrr_cents ?? 0), 0);
   // Live/expand accounts keep next-step discipline too (restocks, QBRs) — only lost is exempt.
   // UTC here marked a next step overdue from 8pm the night before it actually was.
@@ -593,7 +587,7 @@ export default function PipelinePanel({ isAdmin }: { isAdmin: boolean }) {
           <div className="pipe-grid">
             <label>Stage
               <select value={o.stage} onChange={(e) => setStage(o, e.target.value as Stage)}>
-                {STAGES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                {STAGES.map((s) => <option key={s.key} value={s.key}>{s.short}</option>)}
               </select>
             </label>
             <label>Rep
@@ -638,6 +632,9 @@ export default function PipelinePanel({ isAdmin }: { isAdmin: boolean }) {
               ))}
             </div>
           )}
+          {/* THE DEAL (0485): its facts, meetings, operating models, offerings, planner and proposal — one screen, an owner's
+              and admins' (the tables are theirs). The card keeps the quick fields; the deal is worked there. */}
+          {isAdmin && <Link href={`/deal?o=${o.id}`} className={btn("primary", { wide: true, className: "mt-1" })}>Open the deal</Link>}
           <ProposalDesk oppId={o.id} vendorName={o.vendors?.name ?? null} isAdmin={isAdmin} />
           <button type="button" className="st-discuss" onClick={() => setThreadId(threadId === o.id ? null : o.id)} aria-expanded={threadId === o.id}><Icon name="chat" /> {threadId === o.id ? "Close" : "Discuss"}</button>
           {threadId === o.id && <StrategyThread k={`opp:${o.id}`} label={`Pipeline: ${o.vendors?.name ?? "opportunity"}`} link="/crew?s=plan" />}
@@ -659,10 +656,10 @@ export default function PipelinePanel({ isAdmin }: { isAdmin: boolean }) {
       </div>
       {/* The funnel gets its shape: a stage rail — count per stage, tap to jump. Expand/Lost appear
           once they exist; a funnel that doesn't look like a funnel forfeits its advantage. */}
-      <div className="pipe-rail" aria-label="Pipeline stages">
+      <div className="pipe-rail gap-y-4" aria-label="Pipeline stages">
         {STAGES.map((s) => {
           const n = opps.filter((o) => o.stage === s.key).length;
-          if ((s.key === "expand" || s.key === "lost") && n === 0) return null;
+          if (n === 0 && s.key !== "lead") return null;   // eleven stages: the rail names the ones in use
           return (
             <button key={s.key} type="button" className="k-chip sm" disabled={n === 0}
               onClick={() => document.getElementById(`pipe-stage-${s.key}`)?.scrollIntoView({ behavior: scrollMotion(), block: "start" })}>
