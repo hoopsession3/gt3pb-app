@@ -14,7 +14,9 @@ import dynamic from "next/dynamic";
 import { propositionHas } from "@/lib/propositionHas";
 import More from "./More";
 import { isPartnerLink } from "@/lib/visionPartner";
-import { ProposalCard, ProposalCompare } from "./ProposalCards";
+// 0485: an approved model's proposal and the options side by side — loaded only when a link carries a proposal.
+const ProposalCard = dynamic(() => import("./ProposalCards").then((m) => m.ProposalCard), { loading: () => <p className="vp-lede">Opening…</p> });
+const ProposalCompare = dynamic(() => import("./ProposalCards").then((m) => m.ProposalCompare), { loading: () => <p className="vp-lede">Opening…</p> });
 import type { PartnerKind } from "./PartnerSlides";
 
 // A plan's case (R57) draws the money's engine and its chart — loaded only when a case slide is reached.
@@ -152,8 +154,8 @@ export default function Present({ vision, onExit, forWhom, exitLabel = "Done", i
         {onExit ? <button type="button" className="btn-sec btn-sm" onClick={onExit}>{exitLabel}</button> : partner ? <span className="vp-brand">GT3 Performance Bar</span> : <span />}
         {partner ? (<>
           {/* 0485: a deck past eight slides (a partner's, with its proposals) counts on a phone — its dots would be narrower than a finger. */}
-          {slides.length > 8 && <span className="font-sans text-footnote text-cream-dim min-[561px]:hidden">{at + 1} / {slides.length}</span>}
-          <div className={`vp-prog vp-prog-nav${slides.length > 8 ? " max-[560px]:hidden!" : ""}`} role="navigation" aria-label="Slides">{slides.map((_, i) => <button key={i} type="button" className={i <= at ? "on" : undefined} aria-label={`Slide ${i + 1} of ${slides.length}`} aria-current={i === at ? "step" : undefined} onClick={() => { setAt(i); setFocus(0); }} />)}</div></>
+          {slides.length > 8 && <span className="font-sans text-footnote text-cream-dim frame:hidden!">{at + 1} / {slides.length}</span>}
+          <div className={`vp-prog vp-prog-nav${slides.length > 8 ? " phone:hidden!" : ""}`} role="navigation" aria-label="Slides">{slides.map((_, i) => <button key={i} type="button" className={i <= at ? "on" : undefined} aria-label={`Slide ${i + 1} of ${slides.length}`} aria-current={i === at ? "step" : undefined} onClick={() => { setAt(i); setFocus(0); }} />)}</div></>
         ) : <div className="vp-prog" aria-hidden="true">{slides.map((_, i) => <i key={i} className={i <= at ? "on" : undefined} />)}</div>}
         <span className="flex gap-2">
           <button type="button" className="btn-sec btn-sm" onClick={() => go(-1)} disabled={at === 0} aria-label="The one before">‹</button>
@@ -274,7 +276,7 @@ export default function Present({ vision, onExit, forWhom, exitLabel = "Done", i
             return pl?.proposal ? (
               <>
                 <p className="vp-eyebrow">{pl.proposal.alternative ? "Our proposed alternative" : "The proposal"}</p>
-                <div className="vp-plan max-h-[70vh] overflow-y-auto text-cream"><ProposalCard p={pl.proposal} name={pl.name} dark /></div>
+                <div className="vp-plan text-cream"><ProposalCard p={pl.proposal} name={pl.name} dark /></div>
               </>
             ) : null;
           })()}
