@@ -14,6 +14,7 @@ import dynamic from "next/dynamic";
 import { propositionHas } from "@/lib/propositionHas";
 import More from "./More";
 import { isPartnerLink } from "@/lib/visionPartner";
+import { ProposalCard, ProposalCompare } from "./ProposalCards";
 import type { PartnerKind } from "./PartnerSlides";
 
 // A plan's case (R57) draws the money's engine and its chart — loaded only when a case slide is reached.
@@ -39,7 +40,9 @@ const dueWords = (d: string | null) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? new
 type Slide =
   | { kind: "cover" } | { kind: "proposition" } | { kind: "board" } | { kind: "program"; id: string } | { kind: "ways"; id: string } | { kind: "case"; id: string; part?: CasePart } | { kind: "store"; id: string } | { kind: "capital" } | { kind: "end" }
   // A partner's link (lib/visionPartner): who GT3 is, what it serves, why it works for both, and the next steps.
-  | { kind: "about" } | { kind: "menu" } | { kind: "value"; id: string } | { kind: "next" } | { kind: "pictures"; id: string };
+  | { kind: "about" } | { kind: "menu" } | { kind: "value"; id: string } | { kind: "next" } | { kind: "pictures"; id: string }
+  // 0485: an approved operating model's proposal (its plan's), and the options side by side when there are two or more.
+  | { kind: "proposal"; id: string } | { kind: "compare" };
 const PILLAR_LINE: Record<Pillar, string> = {
   stillness: "Room to slow down.", light: "Daylight, and nothing to hide.", fuel: "Clean fuel — cold extracted, every ingredient named.", movement: "A reason to move, every day.",
 };
@@ -63,8 +66,12 @@ export default function Present({ vision, onExit, forWhom, exitLabel = "Done", i
         if (p.why) out.push({ kind: "value", id: p.id });
         out.push({ kind: "ways", id: p.id });
         // 0478: each option's pictures, in the options' order — what it could look like
-        for (const pl of phases(vision.plans.filter((x) => x.program_id === p.id)).flatMap((x) => x.plans)) if (pl.images?.length) out.push({ kind: "pictures", id: pl.id });
+        for (const pl of phases(vision.plans.filter((x) => x.program_id === p.id)).flatMap((x) => x.plans)) {
+          if (pl.proposal) out.push({ kind: "proposal", id: pl.id });
+          if (pl.images?.length) out.push({ kind: "pictures", id: pl.id });
+        }
       }
+      if (vision.plans.filter((x) => x.proposal).length > 1) out.push({ kind: "compare" });
       for (const l of vision.layouts) if (l.items.length) out.push({ kind: "store", id: l.id });
       out.push({ kind: "next" });
       return out;
@@ -77,12 +84,14 @@ export default function Present({ vision, onExit, forWhom, exitLabel = "Done", i
       if (h === "now" && !p.why) continue;
       out.push({ kind: "program", id: p.id });
       if (vision.plans.some((x) => x.program_id === p.id)) out.push({ kind: "ways", id: p.id });
+      for (const pl of vision.plans.filter((x) => x.program_id === p.id && x.proposal).sort((a, b) => a.phase - b.phase || a.sort - b.sort)) out.push({ kind: "proposal", id: pl.id });
       // Each plan with an approved case (its baseline — on a link, only where an owner chose to show it), in phase order.
       for (const pl of vision.plans.filter((x) => x.program_id === p.id).sort((a, b) => a.phase - b.phase || a.sort - b.sort)) if (vision.cases?.[pl.id]) out.push({ kind: "case", id: pl.id });
       const room = vision.layouts.find((l) => l.id === p.layout_id);
       if (room && room.items.length && !shownRooms.has(room.id)) { out.push({ kind: "store", id: room.id }); shownRooms.add(room.id); }
     }
     for (const l of vision.layouts) if (!shownRooms.has(l.id) && l.items.length) out.push({ kind: "store", id: l.id });
+    if (vision.plans.filter((x) => x.proposal).length > 1) out.push({ kind: "compare" });
     if (vision.showAsks && vision.asks.length) out.push({ kind: "capital" });
     out.push({ kind: "end" });
     return out;
@@ -141,8 +150,10 @@ export default function Present({ vision, onExit, forWhom, exitLabel = "Done", i
     <div className="vp" role="dialog" aria-modal="true" aria-label="The plan, presented">
       <div className="vp-bar">
         {onExit ? <button type="button" className="btn-sec btn-sm" onClick={onExit}>{exitLabel}</button> : partner ? <span className="vp-brand">GT3 Performance Bar</span> : <span />}
-        {partner ? (
-          <div className="vp-prog vp-prog-nav" role="navigation" aria-label="Slides">{slides.map((_, i) => <button key={i} type="button" className={i <= at ? "on" : undefined} aria-label={`Slide ${i + 1} of ${slides.length}`} aria-current={i === at ? "step" : undefined} onClick={() => { setAt(i); setFocus(0); }} />)}</div>
+        {partner ? (<>
+          {/* 0485: a deck past eight slides (a partner's, with its proposals) counts on a phone — its dots would be narrower than a finger. */}
+          {slides.length > 8 && <span className="font-sans text-footnote text-cream-dim min-[561px]:hidden">{at + 1} / {slides.length}</span>}
+          <div className={`vp-prog vp-prog-nav${slides.length > 8 ? " max-[560px]:hidden!" : ""}`} role="navigation" aria-label="Slides">{slides.map((_, i) => <button key={i} type="button" className={i <= at ? "on" : undefined} aria-label={`Slide ${i + 1} of ${slides.length}`} aria-current={i === at ? "step" : undefined} onClick={() => { setAt(i); setFocus(0); }} />)}</div></>
         ) : <div className="vp-prog" aria-hidden="true">{slides.map((_, i) => <i key={i} className={i <= at ? "on" : undefined} />)}</div>}
         <span className="flex gap-2">
           <button type="button" className="btn-sec btn-sm" onClick={() => go(-1)} disabled={at === 0} aria-label="The one before">‹</button>
@@ -258,6 +269,22 @@ export default function Present({ vision, onExit, forWhom, exitLabel = "Done", i
               </>
             );
           })()}
+          {s.kind === "proposal" && (() => {
+            const pl = vision.plans.find((x) => x.id === s.id);
+            return pl?.proposal ? (
+              <>
+                <p className="vp-eyebrow">{pl.proposal.alternative ? "Our proposed alternative" : "The proposal"}</p>
+                <div className="vp-plan max-h-[70vh] overflow-y-auto text-cream"><ProposalCard p={pl.proposal} name={pl.name} dark /></div>
+              </>
+            ) : null;
+          })()}
+          {s.kind === "compare" && (
+            <>
+              <p className="vp-eyebrow">The options</p>
+              <h2 className="vp-title">Side by side.</h2>
+              <ProposalCompare ps={vision.plans.flatMap((x) => (x.proposal ? [x.proposal] : []))} />
+            </>
+          )}
           {s.kind === "case" && (() => {
             const pl = vision.plans.find((x) => x.id === s.id)!;
             return <CaseSlide key={`${s.id}:${mode}`} plan={pl} c={vision.cases![s.id]} room={vision.layouts.find((l) => l.id === pl.layout_id) ?? null} part={mode === "pitch" ? s.part : "all"} mode={mode} />;
