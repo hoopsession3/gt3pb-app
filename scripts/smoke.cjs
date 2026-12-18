@@ -5161,10 +5161,10 @@ ok("no status = not active", PL.planActive({ plan: "pro", billing_status: null, 
       /rpc\("record_square_sale", \{ p_payment_id: p\.id, p_amount_cents: amount, p_paid_at: paidAt \}\)/.test(hook) && /const paidAt = squarePaidAt\(p\);/.test(hook)
       && /else if \(!isMissingFunction\(viaDb\.error\)\) err = viaDb\.error;/.test(hook) && /eventForSale\(\(switchedOn \?\? \[\]\)/.test(hook) && !/select\("id"\)\.eq\("is_live", true\)/.test(hook));
     ok("attribution: the Pass's 'here' is eventForSale's answer, read and feed", /const live = eventForSale\(/.test(pb) && /eventIsLiveNow\(n\) && n\.id/.test(pb));
-    ok("attribution: 0482 — one rule in SQL, the order trigger, every Square row and the watchdog; held until the owner signs",
+    ok("attribution: 0482 — one rule in SQL, the order trigger, every Square row and the watchdog; applied in production (ledger 0482), so out of the held list and the paste file",
       /create or replace function public\.event_live_at/.test(m) && /new\.event_id := public\.event_for_sale\(v_tenant, coalesce\(new\.created_at, now\(\)\)\)/.test(m) && /create trigger events_live_ended_at before update of is_live on public\.events/.test(m)
       && /create trigger event_sales_square_rule before insert on public\.event_sales/.test(m) && /where e\.id = public\.event_for_sale\(v_tenant, now\(\)\)/.test(m)
-      && /"file": "0482_live_is_the_switch_and_the_calendar\.sql"/.test(rd("supabase/held.json")));
+      && !/0482_live_is_the_switch_and_the_calendar\.sql/.test(rd("supabase/held.json")) && !/^--\s*0482_\S*\.sql\s*$/m.test(rd("supabase/APPLY_ALL_PENDING.sql")));
   }
 }
 

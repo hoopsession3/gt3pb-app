@@ -2,6 +2,7 @@
 
 import "./vision.css";
 import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { authedFetch } from "@/lib/authedFetch";
 import { useAppStable } from "@/components/AppProvider";
@@ -22,6 +23,8 @@ import Standard from "./Standard";
 import FoodLab from "./FoodLab";
 import MenuStudio from "./MenuStudio";
 import Library from "./Library";
+// The Design Studio (owners and admins, under The store): loaded when drawn, so the crew and a link never download it.
+const DesignStudio = dynamic(() => import("./DesignStudio"), { ssr: false });
 
 // THE VISION (R52) — "What are our plans? What's next?" answered in one place: the roadmap (Now · Next · Later, why each
 // program exists, where capital may be needed), the store designer (a plan to scale and the room in 3D, the reason for
@@ -104,6 +107,7 @@ export default function VisionApp({ canEdit, isOwner = false }: { canEdit: boole
             {tab === "plans" && <Plans programs={v.programs} plans={v.plans} needs={v.needs} deps={v.deps} asks={v.asks} layouts={v.layouts} ready={v.plansReady} canEdit={canEdit} isOwner={isOwner} onSaved={state.reload} onOpenStore={openStore}
               initialCase={place.plan} initialStep={place.step} onCase={onCase} />}
             {tab === "store" && <StoreDesigner key={room ?? "first"} layouts={v.layouts} plans={v.plans} initialId={room} canEdit={canEdit} onSaved={state.reload} />}
+            {tab === "store" && canEdit && <DesignStudio key={`ds:${room ?? "first"}`} layouts={v.layouts} plans={v.plans} initialRoom={room} />}
             {tab === "standard" && canEdit && <Standard layouts={v.layouts} plans={v.plans} isOwner={isOwner} />}
             {tab === "food" && canEdit && <FoodLab isOwner={isOwner} />}
             {tab === "library" && canEdit && <Library isOwner={isOwner} />}

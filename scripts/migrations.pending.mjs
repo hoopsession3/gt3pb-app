@@ -189,15 +189,17 @@ export function pendingFrom(files, count, maxSeq, held = [], seqs = null) {
 /** The paste file's body for these migrations: each in its own begin … commit (R32), in order. Exported so db.r32 can
  *  test the wrapping on real files even when nothing is pending (2026-11-20). */
 export function pasteSections(pending, dir = DIR) {
-  return pending.map((m) => [
-    "-- ============================================================",
-    `-- ${m.file}`,
-    "-- ============================================================",
-    `begin;   -- ${m.file.slice(0, 4)}, its own transaction: if it stops, what is above it stays applied and nothing below it runs — paste the file again`,
-    readFileSync(join(dir, m.file), "utf8").replace(/\s*$/, ""),
-    `commit;  -- ${m.file.slice(0, 4)}`,
-    "",
-  ].join("\n")).join("\n");
+  return pending.map((m) => {
+    const opens = `begin;   -- ${m.file.slice(0, 4)}, its own transaction: if it stops, what is above it stays applied and nothing below it runs — paste the file again`;
+    const closes = `commit;  -- ${m.file.slice(0, 4)}`;
+    const sql = readFileSync(join(dir, m.file), "utf8").replace(/\s*$/, "");
+    // A migration that is already its own transaction (one top-level `begin;` … `commit;`, as 0482 is) keeps it: those two
+    // lines become the section's, rather than a second begin inside the first — whose inner commit would end the outer one.
+    const own = (sql.match(/^begin;\s*$/gm) || []).length === 1 && (sql.match(/^commit;\s*$/gm) || []).length === 1
+      && sql.search(/^begin;\s*$/m) < sql.search(/^commit;\s*$/m);
+    const body = own ? sql.replace(/^begin;\s*$/m, opens).replace(/^commit;\s*$/m, closes) : [opens, sql, closes].join("\n");
+    return ["-- ============================================================", `-- ${m.file}`, "-- ============================================================", body, ""].join("\n");
+  }).join("\n");
 }
 
 export async function readLedger(argv, app, doFetch = fetch) {
