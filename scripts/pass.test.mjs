@@ -148,18 +148,32 @@ ok("feed: the event's name", P.PASS_FEED_EVENT === "gt3:pass-feed");
   ok("the truck's position moving (a live_status update every few seconds) changes nothing — the same object", gps === H);
   ok("the truck goes offline: no stop", P.hereAfter(H, "live_status", { eventType: "UPDATE", new: { id: 1, is_live: false, current_stop_id: "stop-b" } }).stopId === null);
   ok("the truck goes live at stop C", P.hereAfter(P.NOWHERE, "live_status", { eventType: "UPDATE", new: { id: 1, is_live: true, current_stop_id: "stop-c" } }).stopId === "stop-c");
-  const evLive = P.hereAfter(P.NOWHERE, "events", { eventType: "UPDATE", new: { id: "ev-2", is_live: true } });
+  // An event on its day (2026-12-16: an undated switch is never live — lib/eventLive).
+  const TODAY = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+  const F = "00000000-0000-0000-0000-000000000001";
+  const evLive = P.hereAfter(P.NOWHERE, "events", { eventType: "UPDATE", new: { id: "ev-2", is_live: true, day: TODAY } });
   ok("an event goes live", evLive.eventId === "ev-2");
   ok("another event edited: nothing changes", P.hereAfter(evLive, "events", { eventType: "UPDATE", new: { id: "ev-3", is_live: false } }) === evLive);
   ok("the live event stops being live", P.hereAfter(evLive, "events", { eventType: "UPDATE", new: { id: "ev-2", is_live: false } }).eventId === null);
   ok("the live event deleted (a delete carries only its id)", P.hereAfter(evLive, "events", { eventType: "DELETE", old: { id: "ev-2" } }).eventId === null);
-  const db = fakeDb({ live_status: [{ id: 1, is_live: true, current_stop_id: "stop-b" }], events: [{ id: "ev-1", is_live: false }, { id: "ev-9", is_live: true }] });
-  const r = await P.readHere(db);
+  const db = fakeDb({ live_status: [{ id: 1, is_live: true, current_stop_id: "stop-b" }], events: [{ id: "ev-1", is_live: false, tenant_id: F }, { id: "ev-9", is_live: true, day: TODAY, tenant_id: F }] });
+  const r = await P.readHere(db, F);
   ok("read: the live stop from live_status, the live event from events", r.error === null && r.here.stopId === "stop-b" && r.here.eventId === "ev-9", r);
-  const off = await P.readHere(fakeDb({ live_status: [{ id: 1, is_live: false, current_stop_id: "stop-b" }], events: [] }));
+  const off = await P.readHere(fakeDb({ live_status: [{ id: 1, is_live: false, current_stop_id: "stop-b" }], events: [] }), F);
   ok("read: a stop named while the truck is not live is not here (the stamp reads it only while live — 0219)", off.here.stopId === null && off.here.eventId === null);
+  // LIVE IS DERIVED (2026-12-16, lib/eventLive): the C.O.R.E. case — a one-day event switched on 26 days after its day.
+  const stale = await P.readHere(fakeDb({ live_status: [{ id: 1, is_live: false, current_stop_id: null }], events: [{ id: "ev-old", is_live: true, day: "2026-11-20", plan_days: 1, tenant_id: F }] }), F);
+  ok("read: an event switched on past its last day is not here — its orders are not the Pass's 'here'", stale.error === null && stale.here.eventId === null, stale);
+  ok("feed: an undated event switched on is never here", P.hereAfter(P.NOWHERE, "events", { eventType: "UPDATE", new: { id: "ev-u", is_live: true, day: null } }).eventId === null);
+  ok("feed: an event switched on past its last day does not become here", P.hereAfter(P.NOWHERE, "events", { eventType: "UPDATE", new: { id: "ev-old", is_live: true, day: "2026-11-20", plan_days: 1 } }).eventId === null);
+  ok("feed: …and the live event's switch staying on past its day takes it off here", P.hereAfter({ eventId: "ev-old", stopId: null }, "events", { eventType: "UPDATE", new: { id: "ev-old", is_live: true, day: "2026-11-20", plan_days: 1 } }).eventId === null);
   const failing = fakeDb({ live_status: [], events: [] }); failing.fail.events = "boom";
-  ok("read: a failed read says so (the Pass keeps what it had)", (await P.readHere(failing)).error?.message === "boom");
+  ok("read: a failed read says so (the Pass keeps what it had)", (await P.readHere(failing, F)).error?.message === "boom");
+  // THE BUSINESS (the 0482 review): the board's own business's event only — never another's, never one with no business.
+  const two = await P.readHere(fakeDb({ live_status: [], events: [{ id: "ev-b2", is_live: true, day: TODAY, tenant_id: "00000000-0000-0000-0000-0000000000b2" }, { id: "ev-none", is_live: true, day: TODAY, tenant_id: null }] }), F);
+  ok("read: another business's live event, and one with no business, are not here", two.error === null && two.here.eventId === null, two);
+  const mine = await P.readHere(fakeDb({ live_status: [], events: [{ id: "ev-b2", is_live: true, day: TODAY, tenant_id: "00000000-0000-0000-0000-0000000000b2" }] }), "00000000-0000-0000-0000-0000000000b2");
+  ok("read: …and that business's board sees its own", mine.here.eventId === "ev-b2", mine);
   ok("the phone's choice: 'here' or everything (anything else, or nothing kept, is everything)",
     P.scopeFrom("here") === "here" && P.scopeFrom("all") === "all" && P.scopeFrom(null) === "all" && P.scopeFrom("x") === "all");
   ok("the line for what Here leaves out", P.elsewhereLine(1) === "1 open order from elsewhere" && P.elsewhereLine(3) === "3 open orders from elsewhere");

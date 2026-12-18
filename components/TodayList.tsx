@@ -4,6 +4,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAsyncData } from "@/lib/useAsyncData";
 import { useRealtimeTable } from "@/lib/realtime";
+import { eventIsLiveNow } from "@/lib/eventLive";
 import { loadMyTasks, myTaskDay, type MyTaskRow } from "@/lib/myTasks";
 import { splitHome, STALE_DAYS, dayHead, nextUp, reasonWords, ageWords, homeTier, type HomeItem } from "@/lib/home";
 import { completeTask, updateTask } from "@/lib/tasks";
@@ -72,7 +73,7 @@ function mineSub(t: MyTaskRow): string {
   if (t.source === "todo") return `To-do${t.category ? ` · ${t.category}` : ""}`;
   if (t.meeting_notes) return `Follow-up · ${t.meeting_notes.title ?? "Meeting"}`;
   if (t.goals) return `Goal · ${t.goals.title ?? "Goal"}`;
-  return `${t.events?.title ?? "Event"}${t.events?.is_live ? " · LIVE" : t.events?.day ? ` · ${prepBucket(t.events.day, localToday()).label}` : ""}`;
+  return `${t.events?.title ?? "Event"}${eventIsLiveNow(t.events) ? " · Live" : t.events?.day ? ` · ${prepBucket(t.events.day, localToday()).label}` : ""}`;
 }
 
 export default function TodayList({ allTasks }: { allTasks: ReactNode }) {
@@ -267,7 +268,7 @@ export default function TodayList({ allTasks }: { allTasks: ReactNode }) {
                   warning colour. Each opens what its row opened; the sheets say the rest. (2026-10-12: the stale left
                   the line for the list itself, as the row "N to decide" — a decision is the list's, not a chip's.
                   "All tasks" counts only what is yours: everything here is.) */}
-              <div className="flex flex-wrap gap-2 pt-3" role="group" aria-label="Also waiting">
+              <div className="flex flex-wrap gap-x-2 gap-y-4 pt-4 pb-1" role="group" aria-label="Also waiting">
                 {s.upkeep.length > 0 && <button type="button" className={`k-chip sm${upkeepLate ? " warn" : ""}`} onClick={() => setSheet("upkeep")}
                   aria-label={`Equipment upkeep, ${s.upkeep.length}${upkeepLate ? `, ${upkeepLate} past ${upkeepLate === 1 ? "its" : "their"} service date` : ""}`}>Equipment · {s.upkeep.length} ›</button>}
                 {s.rules.length > 0 && <button type="button" className="k-chip sm" onClick={() => setSheet("rules")}

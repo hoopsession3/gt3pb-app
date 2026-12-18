@@ -72,7 +72,7 @@ export default function Library({ isOwner }: { isOwner: boolean }) {
       <AsyncSection state={state} isEmpty={() => false} emptyTitle="Nothing yet" loadingLabel="Opening the library…" errorTitle="Couldn't open the library" errorSub="This is not an empty library — it couldn't be read just now.">
         {(d) => (
           <>
-            <Segmented label="Library" kind="choice" value={view} onChange={setView} options={[{ key: "assets", label: `Assets · ${d.assets.filter((a) => !a.archived_at).length}` }, { key: "specs", label: `Location specs · ${d.specs.length}` }]} />
+            <Segmented label="Library" kind="choice" className="my-1.5" value={view} onChange={setView} options={[{ key: "assets", label: `Assets · ${d.assets.filter((a) => !a.archived_at).length}` }, { key: "specs", label: `Location specs · ${d.specs.length}` }]} />
             {view === "assets" ? <Assets d={d} isOwner={isOwner} reload={state.reload} /> : <Specs d={d} isOwner={isOwner} reload={state.reload} />}
           </>
         )}
@@ -179,7 +179,7 @@ function Inspector({ a, d, isOwner, part, setPart, reload, onClose, compare }: {
     <Sheet open onClose={onClose} label={a.name} className="xl-sheet"
       header={<div className="cp-head xl-sheet-head"><div className="flex flex-col min-w-0"><b>{a.name}</b><span className="vz-card-s">{CATEGORY_WORD[a.category]} · {STATUS_WORD[a.status]}</span></div><CloseButton onClick={onClose} /></div>}>
       <div className="flex flex-col gap-3">
-        <Segmented label={`${a.name} — part`} kind="choice" value={shown} onChange={setPart} options={parts} />
+        <Segmented label={`${a.name} — part`} kind="choice" className="my-1.5" value={shown} onChange={setPart} options={parts} />
         {shown === "overview" && <Inspect a={a} pic={d.pics.get(a.id) ?? null} blockers={blockers} pending={pending} onReview={() => setPart("review")} />}
         {shown === "review" && <DraftCard material={a.id} name={a.name} category={a.category} missingEvidence={blockers.data ?? []} onChanged={reload} />}
         {shown === "manage" && <Detail a={a} d={d} isOwner={isOwner} reload={reload} />}
@@ -310,7 +310,7 @@ function Detail({ a, d, isOwner, reload }: { a: Asset; d: Data; isOwner: boolean
         <label className="prod-f"><span>Dollars</span><input inputMode="decimal" value={cost.dollars} onChange={(e) => setCost({ ...cost, dollars: e.target.value })} /></label>
         <label className="prod-f"><span>Per</span><input value={cost.unit} placeholder="each, sq ft, gallon…" maxLength={40} onChange={(e) => setCost({ ...cost, unit: e.target.value })} /></label>
         <label className="prod-f"><span>Basis</span><select value={cost.basis} onChange={(e) => { setCost({ ...cost, basis: e.target.value as CostBasis | "" }); setBasisSaid(true); }}><option value="">Not said</option><option value="estimated">Estimated</option><option value="listed">Listed (a published price)</option><option value="quoted">Quoted (offered to GT3)</option><option value="actual">Actual (paid)</option><option value="scenario">Scenario</option></select></label>
-        <label className="prod-f"><span>Source</span><input value={cost.source} maxLength={300} placeholder="Quote, invoice, catalog page…" onChange={(e) => setCost({ ...cost, source: e.target.value })} /></label>
+        <label className="prod-f"><span>Source</span><input value={cost.source} maxLength={300} placeholder="Quote, invoice, a page…" onChange={(e) => setCost({ ...cost, source: e.target.value })} /></label>
         <label className="prod-f"><span>True as of</span><input type="date" value={cost.as_of} onChange={(e) => setCost({ ...cost, as_of: e.target.value })} /></label>
       </fieldset>
       <fieldset className="xl-pillars"><legend className="font-sans font-bold">Meant to serve — intent, not an assessment</legend>

@@ -26,7 +26,12 @@ ok("…a go into the links themselves never carries a way back to them", N.place
 
 // IMS8 P7: the draft moved with the studio into lib/linkDraft (read in components/vision/LinkStudio).
 const app = read("components/vision/VisionApp.tsx"), plans = read("components/vision/Plans.tsx"), sh = read("lib/linkDraft.ts") + read("components/vision/LinkStudio.tsx");
-ok("the vision reads its place from the address once, and a tab it can't edit falls back to the roadmap", /useState<VisionPlace>\(\(\) => \{\n    const p = placeOf\(typeof window === "undefined" \? "" : window\.location\.search\);\n    return !canEdit && EDIT_TABS\.includes\(p\.tab\) \? \{ \.\.\.p, tab: "roadmap" \} : p;/.test(app));
+// 2026-12-16 (DUO, the native walk): read from the router's address (useSearchParams — window.location still names the
+// screen a door was tapped on), on arrival and again whenever it changes.
+ok("the vision reads its place from the address, and a tab it can't edit falls back to the roadmap",
+  /const routed = useSearchParams\(\)\?\.toString\(\) \?\? "";/.test(app)
+  && /const fromAddress = \(q: string\): VisionPlace => \{ const p = placeOf\(q\); return !canEdit && EDIT_TABS\.includes\(p\.tab\) \? \{ \.\.\.p, tab: "roadmap" \} : p; \};/.test(app)
+  && /useState<VisionPlace>\(\(\) => fromAddress\(routed\)\)/.test(app) && /if \(routed !== seenAddress\) \{/.test(app));
 ok("…keeps the address current without a reload, and follows Back", /window\.history\.replaceState\(window\.history\.state, "", want\)/.test(app) && /window\.addEventListener\("popstate", back\)/.test(app));
 ok("…opens the plan and step the address names, and says which are open", /initialCase=\{place\.plan\} initialStep=\{place\.step\} onCase=\{onCase\}/.test(app) && /useState<string \| null>\(initialCase\)/.test(plans) && /useState<Step>\(initialStep \?\? "plan"\)/.test(plans));
 ok("…and offers the way back to a link in progress", /place\.back === "links" && tab !== "links"/.test(app) && /‹ Back to your link/.test(app));

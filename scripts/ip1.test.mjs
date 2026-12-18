@@ -83,7 +83,7 @@ const c = C.toCase(stored, research);
   ok("a lever keeps its arrow keys (they don't change the slide)", /closest\?\.\("input, select, textarea"\)/.test(pres));
   ok("no claim the Standard can't back", !/nothing toxic/i.test(pres) && !/toxin/i.test(pres) && !/toxic/i.test(read("components/vision/CaseSlide.tsx")));
   ok("the projector's type grows with the screen on the ask", /\.vp-kpis-big \.vz-kpi b\{font-size:clamp\(24px,3\.2vw,44px\)\}/.test(css));
-  ok("the modes control is a 32-px target on a row of its own, so the bar never crowds on a phone", /\.vp-modes button\{min-height:32px/.test(css) && /\{hasCase && \(\n\s*<div className="vp-modes"/.test(pres));
+  ok("the modes control is a 44-pt target (DUO 47; it was 32px) on a row of its own, so the bar never crowds on a phone", /\.vp-modes button\{min-height:44px/.test(css) && /\{hasCase && \(\n\s*<div className="vp-modes"/.test(pres));
 }
 
 console.log(`IP1 — PITCH · EXPLORE · DILIGENCE: ${pass} passed, ${fail} failed`);

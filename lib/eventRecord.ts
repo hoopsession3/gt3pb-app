@@ -97,6 +97,8 @@ export const newestFirst = (a: ListedEvent, b: ListedEvent): number =>
 export function eventPiles<T extends ListedEvent>(rows: readonly T[], today: string): EventPiles<T> {
   const piles: EventPiles<T> = { next: [], unwrapped: [], done: [] };
   for (const r of rows) {
+    // The SWITCH leads the list, live or left on past its day (where it cannot be missed); whether it is drawn live is
+    // lib/eventLive's question, asked by the card — a switch left on is drawn "Left on", never live.
     if (r.is_live) piles.next.push(r);
     else if (r.stage === "done") piles.done.push(r);
     else if (eventPhase(r.day, today) === "past") piles.unwrapped.push(r);

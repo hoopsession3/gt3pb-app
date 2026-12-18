@@ -42,6 +42,7 @@ import { useLatestRead } from "@/lib/useLatestRead";
 import { anyTable } from "@/lib/dbTypes";
 import Said from "@/components/Said";
 import { plainFailure } from "@/lib/failureWords";
+import { eventIsLiveNow } from "@/lib/eventLive";
 
 // COMPANY CALENDAR — one pane for everything dated: truck events, admin/ops work, scheduled content
 // (from Studio), and free-standing to-dos. Category-colored, filterable, click-through to source.
@@ -339,7 +340,7 @@ export default function CompanyCalendar({ readOnly = false }: { readOnly?: boole
       for (let di = 0; di < span; di++) {
         const base = e.title || e.day_label || "Event";
         // The stage in lib/eventRecord's words — the ones the record sheet and Needs sorting use ("In prep").
-        const stageMeta = e.is_live ? stageLabel("live") : (e.stage ? stageLabel(e.stage) : "");
+        const stageMeta = eventIsLiveNow(e) ? stageLabel("live") : (e.stage ? stageLabel(e.stage) : "");
         // Publish marker (0270): a real event category that isn't published reads "hidden" so a glance
         // at the month shows exactly what guests can't see. Ops/admin categories aren't guest-facing
         // at all, so they carry no marker.

@@ -3896,6 +3896,298 @@ export type Database = {
           },
         ]
       }
+      design_approvals: {
+        Row: {
+          id: string
+          tenant_id: string
+          document_id: string
+          revision_hash: string
+          note: string | null
+          approved_by: string
+          approved_at: string
+          plan_image_id: string | null
+          published_at: string | null
+        }
+        Insert: {
+          id?: string
+          tenant_id?: string
+          document_id: string
+          revision_hash: string
+          note?: string | null
+          approved_by?: string
+          approved_at?: string
+          plan_image_id?: string | null
+          published_at?: string | null
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          document_id?: string
+          revision_hash?: string
+          note?: string | null
+          approved_by?: string
+          approved_at?: string
+          plan_image_id?: string | null
+          published_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "design_approvals_plan_image_id_fkey"
+            columns: ["plan_image_id"]
+            isOneToOne: false
+            referencedRelation: "vision_plan_images"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "design_approvals_tenant_id_document_id_revision_hash_fkey"
+            columns: ["tenant_id","document_id","revision_hash"]
+            isOneToOne: false
+            referencedRelation: "design_revisions"
+            referencedColumns: ["tenant_id","document_id","hash"]
+          },
+          {
+            foreignKeyName: "design_approvals_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      design_documents: {
+        Row: {
+          id: string
+          tenant_id: string
+          name: string
+          layout_id: string | null
+          plan_id: string | null
+          head_hash: string | null
+          created_by: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id?: string
+          name: string
+          layout_id?: string | null
+          plan_id?: string | null
+          head_hash?: string | null
+          created_by?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          name?: string
+          layout_id?: string | null
+          plan_id?: string | null
+          head_hash?: string | null
+          created_by?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "design_documents_head_fk"
+            columns: ["tenant_id","id","head_hash"]
+            isOneToOne: false
+            referencedRelation: "design_revisions"
+            referencedColumns: ["tenant_id","document_id","hash"]
+          },
+          {
+            foreignKeyName: "design_documents_layout_id_fkey"
+            columns: ["layout_id"]
+            isOneToOne: false
+            referencedRelation: "store_layouts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "design_documents_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "vision_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "design_documents_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      design_references: {
+        Row: {
+          id: string
+          tenant_id: string
+          document_id: string
+          role: string
+          provenance: string
+          label: string
+          caption: string | null
+          data_url: string
+          created_by: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id?: string
+          document_id: string
+          role: string
+          provenance: string
+          label: string
+          caption?: string | null
+          data_url: string
+          created_by?: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          document_id?: string
+          role?: string
+          provenance?: string
+          label?: string
+          caption?: string | null
+          data_url?: string
+          created_by?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "design_references_tenant_id_document_id_fkey"
+            columns: ["tenant_id","document_id"]
+            isOneToOne: false
+            referencedRelation: "design_documents"
+            referencedColumns: ["tenant_id","id"]
+          },
+          {
+            foreignKeyName: "design_references_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      design_renders: {
+        Row: {
+          id: string
+          tenant_id: string
+          document_id: string
+          revision_hash: string
+          kind: string
+          camera: string | null
+          data_url: string | null
+          storage_path: string | null
+          provenance: Json
+          created_by: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id?: string
+          document_id: string
+          revision_hash: string
+          kind: string
+          camera?: string | null
+          data_url?: string | null
+          storage_path?: string | null
+          provenance?: Json
+          created_by?: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          document_id?: string
+          revision_hash?: string
+          kind?: string
+          camera?: string | null
+          data_url?: string | null
+          storage_path?: string | null
+          provenance?: Json
+          created_by?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "design_renders_tenant_id_document_id_revision_hash_fkey"
+            columns: ["tenant_id","document_id","revision_hash"]
+            isOneToOne: false
+            referencedRelation: "design_revisions"
+            referencedColumns: ["tenant_id","document_id","hash"]
+          },
+          {
+            foreignKeyName: "design_renders_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      design_revisions: {
+        Row: {
+          id: string
+          tenant_id: string
+          document_id: string
+          hash: string
+          parent_hash: string | null
+          body: Json
+          note: string | null
+          created_by: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id?: string
+          document_id: string
+          hash: string
+          parent_hash?: string | null
+          body: Json
+          note?: string | null
+          created_by?: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          document_id?: string
+          hash?: string
+          parent_hash?: string | null
+          body?: Json
+          note?: string | null
+          created_by?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "design_revisions_tenant_id_document_id_fkey"
+            columns: ["tenant_id","document_id"]
+            isOneToOne: false
+            referencedRelation: "design_documents"
+            referencedColumns: ["tenant_id","id"]
+          },
+          {
+            foreignKeyName: "design_revisions_tenant_id_document_id_parent_hash_fkey"
+            columns: ["tenant_id","document_id","parent_hash"]
+            isOneToOne: false
+            referencedRelation: "design_revisions"
+            referencedColumns: ["tenant_id","document_id","hash"]
+          },
+          {
+            foreignKeyName: "design_revisions_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       device_heartbeats: {
         Row: {
           tenant_id: string
@@ -4909,6 +5201,7 @@ export type Database = {
           published_at: string | null
           public_title: string | null
           market: string
+          live_ended_at: string | null
         }
         Insert: {
           id?: string
@@ -4954,6 +5247,7 @@ export type Database = {
           published_at?: string | null
           public_title?: string | null
           market?: string
+          live_ended_at?: string | null
         }
         Update: {
           id?: string
@@ -4999,6 +5293,7 @@ export type Database = {
           published_at?: string | null
           public_title?: string | null
           market?: string
+          live_ended_at?: string | null
         }
         Relationships: [
           {
@@ -15075,6 +15370,8 @@ export type Database = {
         { Args: { j: Json | null; n: number | null }; Returns: boolean }
       decide_on_offer:
         { Args: { p_id: string | null; p_action: string | null; p_note?: string | null }; Returns: Database["public"]["Tables"]["offer_letters"]["Row"] }
+      design_publish:
+        { Args: { p_approval: string | null; p_render: string | null; p_label: string | null; p_caption: string | null }; Returns: string }
       discard_agreement:
         { Args: { p_agreement: string | null; p_reason?: string | null }; Returns: string }
       discard_batch:
@@ -15095,6 +15392,14 @@ export type Database = {
         { Args: { j: Json | null; ids: string[] | null; exact: string[] | null; contains: string[] | null }; Returns: Json }
       escalate_unacked_criticals:
         { Args: Record<PropertyKey, never>; Returns: number }
+      event_clock:
+        { Args: { p: string | null }; Returns: string }
+      event_for_sale:
+        { Args: { p_tenant: string | null; p_at: string | null }; Returns: string }
+      event_live_at:
+        { Args: { p_is_live: boolean | null; p_day: string | null; p_plan_days: number | null; p_start_time: string | null; p_at: string | null }; Returns: boolean }
+      event_takes_sale:
+        { Args: { p_is_live: boolean | null; p_live_ended_at: string | null; p_day: string | null; p_plan_days: number | null; p_start_time: string | null; p_at: string | null }; Returns: boolean }
       event_totals:
         { Args: { p_event: string | null }; Returns: Json }
       field_ops_drift:
@@ -15283,6 +15588,8 @@ export type Database = {
         { Args: { p_rule: string | null; p_outcome: string | null; p_checked_against: string | null; p_note?: string | null }; Returns: string }
       record_migration:
         { Args: { p_version: string | null; p_note?: string | null }; Returns: Database["public"]["Tables"]["schema_migrations"]["Row"] }
+      record_square_sale:
+        { Args: { p_payment_id: string | null; p_amount_cents: number | null; p_paid_at: string | null }; Returns: string }
       redeem_free_cup:
         { Args: { p_code: string | null }; Returns: number }
       refund_counts_against:

@@ -206,7 +206,7 @@ export default function Studio() {
       <div className="studio-top">
         {/* Six views: chips that wrap, so every one is in sight on a phone (a segmented control of six scrolled two
             of them out of view). They are pages — a swipe turns them — so the row is a tab list. */}
-        <div className="flex flex-wrap gap-2 min-w-0" role="tablist" aria-label="View" onKeyDown={(e) => rovingKeys(e, STUDIO_VIEWS.length, STUDIO_VIEWS.findIndex((x) => x.key === view), (i) => pickView(STUDIO_VIEWS[i].key))}>
+        <div className="flex flex-wrap gap-x-2 gap-y-4 min-w-0" role="tablist" aria-label="View" onKeyDown={(e) => rovingKeys(e, STUDIO_VIEWS.length, STUDIO_VIEWS.findIndex((x) => x.key === view), (i) => pickView(STUDIO_VIEWS[i].key))}>
           {STUDIO_VIEWS.map((x, i) => (
             <button key={x.key} type="button" role="tab" aria-selected={view === x.key} id={segTabId("studio-view", x.key)} aria-controls="studio-view" tabIndex={rovingTab(i, STUDIO_VIEWS.findIndex((v) => v.key === view))} className={`k-chip sm${view === x.key ? " on" : ""}`} onClick={() => pickView(x.key)}>{x.label}</button>
           ))}

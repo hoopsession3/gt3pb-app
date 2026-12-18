@@ -2,9 +2,9 @@
   "$snapshot": {
     "pulled_at": "2026-11-03T02:44:27.770Z",
     "project": "hmpxgomiiyjjxxxyzzbg",
-    "source": "sql fallback (pg_class/pg_attribute) — run on the migrations replayed to 0472, and checked equal to production's own answer (every relation's column set, order-free md5 24a09e1d…, 267 relations) on 2026-11-03; recipe_versions added 2026-11-23 the same way (pg_attribute on the migrations replayed to 0477), after 0476/0477 were applied and post-checked in production — not re-checked against production's own column answer",
-    "relations": 268,
-    "columns": 3460
+    "source": "sql fallback (pg_class/pg_attribute) — run on the migrations replayed to 0472, and checked equal to production's own answer (every relation's column set, order-free md5 24a09e1d…, 267 relations) on 2026-11-03; recipe_versions added 2026-11-23 the same way (pg_attribute on the migrations replayed to 0477), after 0476/0477 were applied and post-checked in production — not re-checked against production's own column answer; vision_plan_images added 2026-12-16 from production's own pg_attribute (read-only), 0478 being applied there; design_documents, design_revisions, design_references, design_renders, design_approvals (0481) and events.live_ended_at (0482) added 2026-12-18 the same way (pg_attribute on the migrations replayed to 0483), after 0481 and 0482 were applied in production (ledger 0482) — not re-checked against production's own column answer",
+    "relations": 274,
+    "columns": 3519
   },
   "academy_acknowledgements": [
     "user_id",
@@ -911,6 +911,64 @@
     "email",
     "created_at"
   ],
+  "design_approvals": [
+    "id",
+    "tenant_id",
+    "document_id",
+    "revision_hash",
+    "note",
+    "approved_by",
+    "approved_at",
+    "plan_image_id",
+    "published_at"
+  ],
+  "design_documents": [
+    "id",
+    "tenant_id",
+    "name",
+    "layout_id",
+    "plan_id",
+    "head_hash",
+    "created_by",
+    "created_at",
+    "updated_at"
+  ],
+  "design_references": [
+    "id",
+    "tenant_id",
+    "document_id",
+    "role",
+    "provenance",
+    "label",
+    "caption",
+    "data_url",
+    "created_by",
+    "created_at"
+  ],
+  "design_renders": [
+    "id",
+    "tenant_id",
+    "document_id",
+    "revision_hash",
+    "kind",
+    "camera",
+    "data_url",
+    "storage_path",
+    "provenance",
+    "created_by",
+    "created_at"
+  ],
+  "design_revisions": [
+    "id",
+    "tenant_id",
+    "document_id",
+    "hash",
+    "parent_hash",
+    "body",
+    "note",
+    "created_by",
+    "created_at"
+  ],
   "device_heartbeats": [
     "tenant_id",
     "device_id",
@@ -1156,7 +1214,8 @@
     "is_public",
     "published_at",
     "public_title",
-    "market"
+    "market",
+    "live_ended_at"
   ],
   "expenses": [
     "id",
@@ -3801,6 +3860,18 @@
     "tenant_id",
     "plan_id",
     "needs_plan_id",
+    "created_at"
+  ],
+  "vision_plan_images": [
+    "id",
+    "tenant_id",
+    "plan_id",
+    "kind",
+    "caption",
+    "label",
+    "data_url",
+    "sort",
+    "created_by",
     "created_at"
   ],
   "vision_plan_money": [

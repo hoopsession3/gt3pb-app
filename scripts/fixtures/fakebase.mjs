@@ -245,7 +245,11 @@ function orderSql(s, rel) {
 // which bypasses RLS on Supabase) instead of the signed-in account's. Off unless a caller passes one; the console walk
 // doesn't, so its server routes still run with no service key, as before.
 const service = new AsyncLocalStorage();
-export async function startFakebase({ port = 54329, before, seed, user, serviceKey = null } = {}) {
+// signedOut (2026-12-17, the Design Studio's end-to-end run; opt-in): a request that carries no account's token (a
+// signed-out browser sends the anon key as its bearer) runs as `anon` with no claims — as Supabase runs it — so a shared
+// link opened signed out is answered by the doors anon may use, and nothing else. Off unless a caller asks for it.
+const anonymous = new AsyncLocalStorage();
+export async function startFakebase({ port = 54329, before, seed, user, serviceKey = null, signedOut = false } = {}) {
   const db = await fullSchema(before ? { before } : {});
   if (seed) await seed(db);
   const R = await relations(db);
@@ -257,6 +261,7 @@ export async function startFakebase({ port = 54329, before, seed, user, serviceK
   const claims = () => JSON.stringify({ sub: user.id, role: "authenticated", email: user.email, aal: "aal2", amr: [{ method: "totp" }] });
   const asUser = (fn) => db.transaction(async (tx) => {
     if (service.getStore()) return fn(tx);   // the server's own key: as the database's owner, no row policies
+    if (anonymous.getStore()) { await tx.exec(`set local role anon`); return fn(tx); }
     await tx.query(`select set_config('request.jwt.claim.sub', $1, true), set_config('request.jwt.claim.role', 'authenticated', true), set_config('request.jwt.claims', $2, true), set_config('request.jwt.claim.email', $3, true)`, [user.id, claims(), user.email]);
     await tx.exec(`set local role authenticated`);
     return fn(tx);
@@ -405,6 +410,7 @@ export async function startFakebase({ port = 54329, before, seed, user, serviceK
     let body = null;
     try { body = raw ? JSON.parse(raw) : null; } catch { body = null; }
     if (serviceKey && headers.apikey === serviceKey) return service.run(true, () => handle(req, res, u, headers, body));
+    if (signedOut && u.pathname.startsWith("/rest/") && (!headers.authorization || headers.authorization === `Bearer ${headers.apikey}`)) return anonymous.run(true, () => handle(req, res, u, headers, body));
     return handle(req, res, u, headers, body);
   });
   const handle = async (req, res, u, headers, body) => {

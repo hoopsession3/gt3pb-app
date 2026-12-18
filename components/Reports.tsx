@@ -98,7 +98,7 @@ export default function Reports() {
                 </p>
               )}
               {/* R50: the rows shown, as a file (the console audit's point 10). */}
-              <div className="flex justify-end mb-2">
+              <div className="flex justify-end mt-4 mb-2">
                 <button type="button" className="btn-sec btn-sm shrink-0" disabled={!(channels.length || rep.by_event?.length || rep.by_product?.length || rep.by_day?.length)}
                   onClick={() => void downloadCsv(`gt3-sales-${rep.days}d.csv`, [
                     ...channels.map((c) => ({ Section: "Channel", Name: c.label, Revenue: moneyPlain(c.cents), Count: c.orders ?? "" })),

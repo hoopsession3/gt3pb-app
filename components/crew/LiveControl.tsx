@@ -34,6 +34,7 @@ import { stopCanceledToast } from "@/lib/stopCancel";
 import { wrote } from "@/lib/wrote";
 import { useLatestRead } from "@/lib/useLatestRead";
 import { plainFailure, failureWords } from "@/lib/failureWords";
+import { LiveBadge } from "@/components/kit";
 
 // Go live's checks, loaded with the first tap on Go live (it opens on a tap, as the console's other sheets do).
 const GoLiveSheet = dynamic(() => import("@/components/crew/GoLiveSheet"), { ssr: false });
@@ -388,8 +389,9 @@ export function LiveControl({ compact = false, manage = false }: { compact?: boo
           it has something in it. */}
       {(!manage || (live?.is_live && canLive)) && <div className="adm-live">
         {!manage && <div className="adm-live-status">
-          <span className={`adm-dot${live?.is_live ? " on" : ""}`} />
-          <span><b>{live?.is_live ? "Live now" : "Off the road"}</b>{live?.is_live && curStop ? <span className="adm-live-at"> · <RecordLink kind="stop" id={curStop.id}>{curStop.name}</RecordLink></span> : null}</span>
+          {/* Live is the kit's one indicator (2026-12-16); off the road, the quiet dot. */}
+          {live?.is_live ? <LiveBadge label="Live now" /> : <span className="adm-dot" />}
+          <span>{!live?.is_live && <b>Off the road</b>}{live?.is_live && curStop ? <span className="adm-live-at"> · <RecordLink kind="stop" id={curStop.id}>{curStop.name}</RecordLink></span> : null}</span>
         </div>}
         {/* Status readout above stays manage-only (redundant with the LIVE pill already on the stop
             card below), but the action can't be — this was the only "Go offline" button reachable

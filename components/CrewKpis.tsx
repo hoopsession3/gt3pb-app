@@ -114,8 +114,8 @@ const currentTasks = async (db: Sb, critical = false) => {
 };
 const PREP_TILES: KpiTile[] = [
   // Open/Critical both point at the exact board sitting right below this strip on the same screen.
-  { key: "open", label: "Open prep tasks", load: (db) => currentTasks(db), to: { anchor: "prep-board" } },
-  { key: "crit", label: "Critical open", load: (db) => currentTasks(db, true), to: { anchor: "prep-board" } },
+  { key: "open", label: "Open tasks", load: (db) => currentTasks(db), to: { anchor: "prep-board" } },
+  { key: "crit", label: "Critical", load: (db) => currentTasks(db, true), to: { anchor: "prep-board" } },
   // Upcoming events isn't reachable from anywhere on THIS screen — it's a real cross-section jump
   // to Plan › Events (the only place events are actually managed), landing on the list itself.
   { key: "events", label: "Upcoming events", load: async (db) => {
@@ -164,7 +164,7 @@ export function PrepKpis({ target }: { target?: { kind: "event" | "stop"; id: st
     const col = target.kind === "event" ? "event_id" : "stop_id";
     return [
       {
-        key: "open", label: `Open tasks · this ${target.kind === "event" ? "event" : "stop"}`, to: { anchor: "prep-target-tasks" },
+        key: "open", label: "Open tasks", to: { anchor: "prep-target-tasks" },
         load: async (db) => {
           const [all, open] = await Promise.all([head(db, "event_tasks").eq(col, target.id), head(db, "event_tasks").eq("done", false).eq(col, target.id)]);
           if (all.error) throw all.error;
@@ -174,7 +174,7 @@ export function PrepKpis({ target }: { target?: { kind: "event" | "stop"; id: st
         },
       },
       {
-        key: "crit", label: "Critical open", to: { anchor: "prep-first-crit" },
+        key: "crit", label: "Critical", to: { anchor: "prep-first-crit" },
         load: async (db) => {
           const [all, r] = await Promise.all([head(db, "event_tasks").eq(col, target.id), head(db, "event_tasks").eq("done", false).eq("critical", true).eq(col, target.id)]);
           if (all.error) throw all.error;
@@ -190,7 +190,9 @@ export function PrepKpis({ target }: { target?: { kind: "event" | "stop"; id: st
             : (((await db.from("stops").select("starts_at").eq("id", target.id).maybeSingle()).data as { starts_at: string | null } | null)?.starts_at ?? null)?.slice(0, 10);
           if (!iso) return { count: null };
           const today = new Date(); today.setHours(0, 0, 0, 0);
-          const n = Math.max(0, Math.round((new Date(`${iso}T00:00:00`).getTime() - today.getTime()) / 86400000));
+          const n = Math.round((new Date(`${iso}T00:00:00`).getTime() - today.getTime()) / 86400000);
+          // Past its day: how long ago, said as that — never "0 days to go" (2026-12-16: a Nov 20 event read so on Dec 16).
+          if (n < 0) return { count: -n, label: n === -1 ? "Day since" : "Days since" };
           return { count: n, label: n === 1 ? "Day to go" : undefined };   // "1 Days to go" (2026-10-11, Ryan's screenshot)
         },
         to: { anchor: "prep-target-details" },

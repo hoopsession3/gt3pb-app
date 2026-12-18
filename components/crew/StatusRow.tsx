@@ -12,11 +12,11 @@ import type { RowSays, RowTone } from "@/lib/liveOps";
 // action is the kit's compact button, 36 points that reach 44 (app/globals.css .btn-sm::after).
 //
 // The kit's pieces: .mpanel is the card (Live Ops' folds are .mpanel too), .mpanel-chev the chevron that turns when the
-// card is open, .adm-dot the dot (green and breathing when live, as the truck's light always was); the rest is layout.
+// card is open, .adm-dot the dot — and, live, the kit's one live dot (.livedot, as LiveBadge draws it); the rest is layout.
 
 const DOT: Record<RowTone, string> = {
   idle: "adm-dot mr-0",
-  on: "adm-dot on mr-0",
+  on: "livedot mr-0",   // live is the kit's one dot (components/kit LiveBadge, .livedot — 2026-12-16)
   busy: "adm-dot mr-0 bg-gold2",
   warn: "adm-dot mr-0 bg-warn",
   fail: "adm-dot mr-0 bg-red",

@@ -5,7 +5,7 @@
 
 /* ── the frame ── */
 .vz{display:flex;flex-direction:column;gap:14px;padding-bottom:40px}
-.vz-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.vz-top{display:flex;flex-wrap:wrap;gap:14px 10px;align-items:center;justify-content:space-between}
 .vz-h{margin:0;font-family:var(--sans);font-weight:800;font-size:28px;letter-spacing:-.02em;color:var(--cream)}
 .vz-sub{margin:0;font-family:var(--sans);font-size:15px;line-height:1.45;color:var(--cream-m);max-width:60ch}
 .vz-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -92,7 +92,7 @@ svg .bg{fill:var(--line2)} svg .bg-dark{fill:rgba(245,241,232,.16)}
 .vp-why p{margin:0;font-family:var(--sans);font-size:17px;line-height:1.5;color:rgba(245,241,232,.82)}
 /* IP1 — the presenter's three ways: Pitch · Explore · Diligence (a row of its own under the bar, underlined like tabs) */
 .vp-modes{display:flex;justify-content:center;gap:4px;padding:0 16px 4px}
-.vp-modes button{min-height:32px;padding:0 14px;border:0;background:none;color:rgba(245,241,232,.62);font-family:var(--sans);font-weight:700;font-size:13px;letter-spacing:.02em;cursor:pointer}
+.vp-modes button{min-height:44px;padding:0 14px;border:0;background:none;color:rgba(245,241,232,.62);font-family:var(--sans);font-weight:700;font-size:13px;letter-spacing:.02em;cursor:pointer}
 .vp-modes button.on{color:#c8a661;box-shadow:inset 0 -2px 0 #c8a661}
 .vp-modes button:focus-visible{outline:2px solid #c8a661;outline-offset:2px}
 .vp-kpis-big .vz-kpi{padding:14px 16px}
@@ -104,12 +104,12 @@ svg .bg{fill:var(--line2)} svg .bg-dark{fill:rgba(245,241,232,.16)}
 .vp-lever{display:flex;flex-direction:column;gap:6px;font-family:var(--sans);font-size:15px;min-width:0}
 .vp-lever b{font-weight:800}
 .vp-lever em{font-style:normal;color:rgba(245,241,232,.6);font-size:13px}
-.vp-lever input[type=range]{width:100%;min-height:32px;accent-color:#c8a661}
+.vp-lever input[type=range]{width:100%;min-height:44px;accent-color:#c8a661}
 .vz-kpi.on{border-left-color:#c8a661}
 /* IP1.1 — the ask reconciled; cash month by month without a pointer; the chart's low point */
 .vp-raise{margin:0;font-family:var(--sans);font-size:clamp(14px,1.4vw,17px);line-height:1.5;color:rgba(245,241,232,.82)}
 .vp-raise b{color:#c8a661;font-variant-numeric:tabular-nums}
-.vp-table summary{cursor:pointer;min-height:32px;display:flex;align-items:center;font-family:var(--sans);font-weight:700;font-size:15px;color:#c8a661}
+.vp-table summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-family:var(--sans);font-weight:700;font-size:15px;color:#c8a661}
 .vp-table summary:focus-visible{outline:2px solid #c8a661;outline-offset:2px}
 .vz-chart .low circle{fill:none;stroke:currentColor;stroke-width:1.5}
 .vz-chart .low line{stroke:var(--cream-d);stroke-width:1}
@@ -149,7 +149,7 @@ svg .bg{fill:var(--line2)} svg .bg-dark{fill:rgba(245,241,232,.16)}
 .vp .vz-flow-say{color:#f5f1e8}
 .vz-rate{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 160px;font-family:var(--sans);font-size:12px;color:var(--cream-m)}
 .vz-rate b{color:var(--cream);font-variant-numeric:tabular-nums}
-.vz-rate input{width:100%;min-height:24px;accent-color:var(--gold)}
+.vz-rate input{width:100%;min-height:44px;accent-color:var(--gold)}
 .vz-legend .ph-in{background:#3a6ea5} .vz-legend .ph-queue{background:#d18a2b} .vz-legend .ph-order{background:#b82420}
 .vz-legend .ph-pickup{background:#c8a661} .vz-legend .ph-seated{background:#457a32} .vz-legend .ph-grab{background:#7a5aa5}
 .vz-legend .ph-out{background:#6b6b6b} .vz-legend .ph-heat{background:rgba(184,36,32,.35)}
@@ -167,7 +167,7 @@ svg .bg{fill:var(--line2)} svg .bg-dark{fill:rgba(245,241,232,.16)}
 .vz-wait{font-family:var(--sans);font-size:12px;font-weight:600;color:var(--warn)}
 .vz-gate{font-family:var(--sans);font-size:12px;line-height:1.4;color:var(--cream-m);border-top:1px solid var(--line);padding-top:6px}
 .vz-gate b{color:var(--cream);margin-right:4px}
-.vz-formats{display:flex;flex-wrap:wrap;gap:6px}
+.vz-formats{display:flex;flex-wrap:wrap;gap:10px 6px;padding-block:4px}
 .vz-share-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .vz-cmp-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .vz-cmp{border-collapse:collapse;width:max-content;min-width:100%;font-family:var(--sans);font-size:13px;color:var(--cream-m)}

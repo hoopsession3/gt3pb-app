@@ -17,7 +17,7 @@ import type { EventTask } from "./db";
 export type MyTaskOp = { kind: "event" | "stop"; id: string | null; name: string; day: string | null };
 
 export type MyTaskRow = EventTask & {
-  events: { title: string | null; day: string | null; is_live: boolean | null } | null;
+  events: { title: string | null; day: string | null; is_live: boolean | null; plan_days?: number | null; start_time?: string | null } | null;
   meeting_notes: { title: string | null } | null;
   goals: { title: string | null } | null;
   source?: "event" | "todo";      // 'todo' rows are delegated to-dos (0210) folded into one plate
@@ -57,6 +57,18 @@ export async function loadMyTasks(userId: string | null): Promise<{ rows: MyTask
           meeting_notes: r.meeting_note_title != null ? { title: r.meeting_note_title } : null,
           goals: r.goal_title != null ? { title: r.goal_title } : null,
         } as MyTaskRow));
+  // A MULTI-DAY EVENT IS LIVE ON ITS LAST DAY TOO (2026-12-16, lib/eventLive). all_tasks carries the op's day but not its
+  // plan_days, so day 2 of a two-day event read as past and its rows lost "Live". The switched-on events' lengths are one
+  // small read — only when a row's event is switched on; a failed read leaves them one day long, as before.
+  const liveIds = [...new Set(rows.filter((r) => r.events?.is_live && r.event_id).map((r) => r.event_id as string))];
+  if (liveIds.length) {
+    const { data: lens } = await supabase.from("events").select("id, plan_days, start_time").in("id", liveIds);
+    const len = new Map(((lens as { id: string; plan_days: number | null; start_time: string | null }[]) ?? []).map((e) => [e.id, e]));
+    for (const r of rows) {
+      const e = r.events && r.event_id ? len.get(r.event_id) : undefined;
+      if (e && r.events) { r.events.plan_days = e.plan_days; r.events.start_time = e.start_time; }
+    }
+  }
   return { rows, error: null };
 }
 

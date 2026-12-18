@@ -8,33 +8,14 @@ import { useAsyncData } from "@/lib/useAsyncData";
 import { supabase } from "@/lib/supabase";
 import { IMAGE_KIND_WORD, type PlanImage } from "@/lib/visionPlans";
 import { failureOr } from "@/lib/failureWords";
+import { TOO_BIG, shrinkPicture as shrink } from "@/lib/shrinkPicture";
 
-// arrives-with: 0478 — until it is applied the read says "Pictures arrive with database change 0478." and an add or remove fails in
-// plain words; the panel is an owner's, inside a plan's editor, and nothing else depends on it.
-const TOO_BIG = "That picture is too large even when shrunk — try a smaller one.";
-
+// 0478 is applied in production (the live ledger, 2026-12-16), so the "arrives with 0478" path went: a failed read says so.
 const LABEL: Record<PlanImage["kind"], string> = {
   concept: "Conceptual interpretation — not the actual space, not measured",
   photo: "Photograph of the actual space, used with permission",
   render: "Rendered from the studio design — illustrative until measured",
 };
-const MAX = 880_000;   // under 0478's 900 KB cap
-
-/** The file, resized to at most 1800px on its long side, as a WebP data: URL under the database's 900 KB limit. */
-async function shrink(file: File): Promise<string> {
-  const bmp = await createImageBitmap(file);
-  for (const [edge, q] of [[1800, 0.82], [1500, 0.78], [1200, 0.74], [1000, 0.7], [800, 0.66]] as const) {
-    const s = Math.min(1, edge / Math.max(bmp.width, bmp.height));
-    const c = document.createElement("canvas"); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
-    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
-    const url = c.toDataURL("image/webp", q);
-    if (url.startsWith("data:image/webp") && url.length <= MAX) return url;
-    const jpg = c.toDataURL("image/jpeg", q);
-    if (jpg.length <= MAX) return jpg;
-  }
-  throw new Error(TOO_BIG);
-}
-
 export default function PlanPictures({ planId }: { planId: string }) {
   const [err, setErr] = useState<string | null>(null);
   const [kind, setKind] = useState<PlanImage["kind"]>("concept");
@@ -43,7 +24,7 @@ export default function PlanPictures({ planId }: { planId: string }) {
   const read = useCallback(async (): Promise<{ rows: (PlanImage & { sort: number })[]; note: string | null }> => {
     if (!supabase) return { rows: [], note: "Pictures can't be reached right now." };
     const { data, error } = await supabase.from("vision_plan_images").select("id, kind, caption, label, data_url, sort").eq("plan_id", planId).order("sort").order("created_at");
-    if (error) return { rows: [], note: /vision_plan_images|does not exist|schema cache/i.test(error.message) ? "Pictures arrive with database change 0478." : failureOr(error, "Pictures couldn't be loaded just now.") };
+    if (error) return { rows: [], note: failureOr(error, "Pictures couldn't be loaded just now.") };
     return { rows: (data ?? []).map((r) => ({ id: String(r.id), kind: r.kind as PlanImage["kind"], caption: r.caption, label: r.label, src: r.data_url, sort: r.sort })), note: null };
   }, [planId]);
   const state = useAsyncData(read, [read]);
