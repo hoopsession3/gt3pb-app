@@ -104,7 +104,7 @@ export default function OfferingLibrary({ d, onSaved }: { d: Deal; onSaved: () =
                       </div>
                     ))}
                     {pr.missing.length > 0 && <p className="vz-card-s">Not known yet: {pr.missing.join("; ")}.</p>}
-                    <div className="grid grid-cols-1 gap-1.5 min-[460px]:grid-cols-[auto_1fr_72px_auto]">
+                    <div className="grid grid-cols-1 gap-1.5 min-[700px]:grid-cols-4">
                       <select aria-label="What to add" value={pick.kind} onChange={(e) => setPick({ kind: e.target.value as RefKind, ref: "", qty: pick.qty })}>{REF_KINDS.map((k) => <option key={k} value={k}>{REF_WORD[k]}</option>)}</select>
                       <select aria-label="Which one" value={pick.ref} onChange={(e) => setPick({ ...pick, ref: e.target.value })}><option value="">Pick one</option>{choices(pick.kind).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
                       <input aria-label="How many" inputMode="decimal" value={pick.qty} onChange={(e) => setPick({ ...pick, qty: e.target.value })} />
