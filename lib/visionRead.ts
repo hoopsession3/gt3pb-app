@@ -1,6 +1,7 @@
 // READING AND WRITING THE VISION (R52, 0447). The console reads the four tables (staff, under RLS); a shared link reads
 // vision_shared(token) — the one door for someone outside — and both arrive as the same shape (Vision), so the board,
 // the store and the presenter draw them the same way.
+import { toProposal } from "./dealProposal";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { allowedKind, type Ask, type Item, type Layout, type Pillar, type Program } from "./vision";
 import { DEALS, FORMATS, NEED_KINDS, PLAN_STATUSES, type Dep, type Need, type Plan, type PlanImage } from "./visionPlans";
@@ -106,7 +107,8 @@ export function toVision(data: unknown): Vision {
   const cases: Record<string, PlanCase> = {};
   for (const r of j.plans ?? []) { const c = toCase(r.money as Parameters<typeof toCase>[0], r.research ?? [], r.risks ?? []); if (c) cases[String(r.id)] = c; }
   // A link reads only the plans marked to show (0448); before 0448 the door had none, and says nothing of them.
-  const plans = (j.plans ?? []).map((r) => ({ ...toPlan(r), shareable: true, images: toImages((r as { images?: unknown }).images) }));
+  // 0485: a plan whose operating model is approved carries its proposal — the customer's words and only what was disclosed.
+  const plans = (j.plans ?? []).map((r) => ({ ...toPlan(r), shareable: true, images: toImages((r as { images?: unknown }).images), proposal: toProposal((r as { proposal?: unknown }).proposal) }));
   return {
     label: j.label, showAsks: j.show_asks !== false, expiresAt: j.expires_at ?? null, plansReady: true,
     plans,
