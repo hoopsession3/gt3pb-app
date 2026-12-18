@@ -110,5 +110,94 @@ export async function seedConsoleWorld(db) {
                                           ('claim', '"Non-toxic finish"', null, 'supplier', 'https://shop.example/bench', 'Fixture listing'),
                                           ('h_in', '18', 'in', 'manufacturer', 'https://maker.example/bench', 'Fixture spec page')) as f(field, value, unit, cls, ref, title)
      where m.name = 'Fixture bench'`, [T1]);
+  await seedDeal(db, run);
   return notes;
+}
+
+// 0485 — A DEAL, WORKED (the deal workspace's phone check and its screenshots). A stand-in partner ("Partner A", a café
+// account) at proposal submitted: facts with each provenance, a meeting with its tasks, an offering library built from
+// the fixture catalog BY REFERENCE, and three operating models — a long-term café, recurring pop-ups, and pop-ups first
+// then a café (our proposed alternative) — each on its own plan, approved, with labour and costs kept internal and the
+// revenue share marked for the customer. A test world's: no real partner, no real terms.
+export const DEAL_OPP = "0c449000-0000-4000-8000-0000000000d1";
+async function seedDeal(db, run) {
+  const v = await run("deal vendor", `insert into public.vendors (name, vendor_type, tenant_id) values ('Partner A', 'cafe', $1) returning id`, [T1]);
+  const vendor = v.rows[0]?.id; if (!vendor) return;
+  await run("deal opp", `insert into public.opportunities (id, vendor_id, stage, value_cents, next_step, next_step_at, rep_id, tenant_id) values ($1, $2, 'proposal_sent', 4800000, 'Site walk', current_date + 3, null, $3)`, [DEAL_OPP, vendor, T1]);
+  const note = (await run("deal meeting", `insert into public.meeting_notes (title, met_on, summary, body, source, visibility, opportunity_id, vendor_id, created_by, tenant_id) values ('Walkthrough with Partner A', current_date - 2, 'Weekday mornings first; the permit and the commissary are open.', '## Decisions\n- Weekday mornings first', 'manual', 'team', $1, $2, $3, $4) returning id`, [DEAL_OPP, vendor, OWNER.id, T1])).rows[0]?.id;
+  if (note) {
+    await run("deal tasks", `insert into public.event_tasks (meeting_note_id, label, kind, sort, tenant_id, due_at) values ($1, 'Send Partner A the menu draft', 'task', 0, $2, now() + interval '3 days'), ($1, 'Price the under-counter fridge', 'task', 1, $2, null)`, [note, T1]);
+  }
+  for (const [kind, title, prov, topic, extra] of [
+    ["contact", "Jordan Lee", "confirmed", null, { role: "General manager", email: "jordan@partner-a.example" }],
+    ["requirement", "Sales reconcile in their Square POS", "confirmed", "pos", {}],
+    ["requirement", "Allergen labels on every grab-and-go item", "confirmed", "food_handling", {}],
+    ["question", "Does the space have a 3-compartment sink?", "unresolved", "equipment", {}],
+    ["dependency", "Who holds the health permit — them or GT3?", "unresolved", "permitting", {}],
+    ["dependency", "Commissary access for broth prep", "unresolved", "commissary", {}],
+    ["decision", "Start with weekday mornings only", "confirmed", "commercial", {}],
+    ["next_action", "Walk the space with their GM", "proposed", "facility", {}],
+    ["document", "Floor plan (stand-in)", "confirmed", "facility", { url: "https://example.com/partner-a/floorplan.pdf" }],
+  ]) {
+    await run(`deal fact ${title}`, `insert into public.deal_facts (opportunity_id, kind, title, provenance, topic, role, email, url, meeting_note_id, tenant_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [DEAL_OPP, kind, title, prov, topic, extra.role ?? null, extra.email ?? null, extra.url ?? null, kind === "decision" || kind === "question" ? note ?? null : null, T1]);
+  }
+  // The library, by reference to the fixture catalog (whatever drinks the migrations seed) and one food item.
+  const drinks = (await run("deal drinks", `select id, econ_key from public.products where tenant_id = $1 and active and price_cents > 0 order by sort limit 6`, [T1])).rows;
+  const bowl = (await run("deal bowl", `insert into public.food_items (name, category, status, summary, target_price_cents, price_source, tenant_id) values ('Fixture grain bowl', 'bowl', 'proposed', 'A stand-in bowl', 1400, 'a fixture target', $1) returning id`, [T1])).rows[0]?.id;
+  const bar = (await run("deal service", `insert into public.deals (title, vendor_type, model, monthly_cents, line, active, tenant_id) values ('Event bar (fixture)', 'cafe', 'flat', 75000, 'private_event', true, $1) returning id`, [T1])).rows[0]?.id;
+  const offering = async (name, family, blurb, parts) => {
+    const id = (await run(`offering ${name}`, `insert into public.offerings (name, family, blurb, status, tenant_id) values ($1, $2, $3, 'ready', $4) returning id`, [name, family, blurb, T1])).rows[0]?.id;
+    for (const [i, [k, ref]] of parts.entries()) if (id && ref) await run(`offering item ${name}`, `insert into public.offering_items (offering_id, ref_kind, ${k === "product" ? "product_id" : k === "food" ? "food_item_id" : "deal_id"}, sort, tenant_id) values ($1, $2, $3, $4, $5)`, [id, k, ref, i, T1]);
+    return id;
+  };
+  const o1 = await offering("Morning performance", "performance_beverage", "Two performance drinks, made to order before the workday.", [["product", drinks[0]?.id], ["product", drinks[1]?.id]]);
+  const o2 = await offering("Cold brew & nitro", "cold_brew_nitro", "Cold brew on nitro, poured at the counter.", [["product", drinks[2]?.id ?? drinks[0]?.id]]);
+  const o3 = await offering("Broth & bowl", "bone_broth", "A warm cup of broth with a grain bowl.", [["product", drinks[3]?.id ?? drinks[1]?.id], ["food", bowl]]);
+  const o4 = await offering("Event bar", "event_catering", "GT3's bar at the partner's events, priced per event.", [["service", bar]]);
+  const program = (await run("deal program", `select id from public.vision_programs where tenant_id = $1 order by horizon, sort limit 1`, [T1])).rows[0]?.id;
+  if (!program) return;
+  const model = async (label, kind, alternative, format, hours, menu, a, extra) => {
+    const plan = (await run(`deal plan ${label}`, `insert into public.vision_plans (program_id, name, format, phase, status, deal, shareable, summary, sort, tenant_id) values ($1, $2, $3, 1, 'exploring', 'partnership', true, $4, 99, $5) returning id`,
+      [program, `Partner A — ${label}`, format, extra.summary, T1])).rows[0]?.id;
+    if (!plan) return null;
+    const id = (await run(`deal model ${label}`, `insert into public.deal_models (opportunity_id, plan_id, label, public_title, kind, alternative, summary, hours, staffing, equipment, prep, expenses, terms, assumptions, disclose, sort, tenant_id)
+      values ($1, $2, $3, $17, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10::jsonb, $11::jsonb, $12::jsonb, $13::jsonb, $14::text[], $15, $16) returning id`,
+      [DEAL_OPP, plan, label, kind, alternative, extra.summary, JSON.stringify(hours), JSON.stringify(extra.staffing), JSON.stringify(extra.equipment), JSON.stringify(extra.prep), JSON.stringify(extra.expenses), JSON.stringify(extra.terms), JSON.stringify(a), extra.disclose, extra.sort, T1, extra.title])).rows[0]?.id;
+    for (const [i, [off, mix]] of menu.entries()) if (id && off) await run(`deal menu ${label}`, `insert into public.deal_model_offerings (model_id, offering_id, mix_pct, sort, tenant_id) values ($1, $2, $3, $4, $5)`, [id, off, mix, i, T1]);
+    // Approved as the owner would (0485's guard stamps who and when from the session).
+    if (id) {
+      await run(`deal as owner ${label}`, `select set_config('request.jwt.claim.sub', $1, false)`, [OWNER.id]);
+      await run(`deal approve ${label}`, `update public.deal_models set status = 'approved' where id = $1`, [id]);
+      await run(`deal as nobody ${label}`, `select set_config('request.jwt.claim.sub', '', false)`);
+    }
+    return id;
+  };
+  const A = (u, d, share) => ({ units_per_day: { v: u, p: "assumption" }, days_per_week: { v: d, p: "confirmed" }, rev_share_pct: { v: share, p: "proposed" }, card_fee_pct: { v: 3, p: "assumption" }, waste_pct: { v: 5, p: "assumption" }, horizon_weeks: { v: 52, p: "assumption" } });
+  const share = { id: "t1", label: "Revenue share", words: "12% of net sales to Partner A, settled monthly.", disclose: true, p: "proposed" };
+  await model("Long-term café", "cafe", false, "shared_space", [{ id: "h1", days: "Mon–Fri", opens: "06:30", closes: "14:00" }, { id: "h2", days: "Sat", opens: "08:00", closes: "12:00" }],
+    [[o1, 45], [o2, 35], [o3, 20]], A(140, 6, 12), {
+      title: "Option 1 — A GT3 café in your space", summary: "GT3 runs a full bar in Partner A's front room — performance drinks, cold brew on nitro and broth, six days a week.", sort: 0, disclose: ["revenue_week", "revenue_share_week"],
+      staffing: [{ id: "s1", role: "Barista", count: 2, hours_per_week: 38, rate_cents: 1900, disclose: false }, { id: "s2", role: "Lead", count: 1, hours_per_week: 40, rate_cents: 2400, disclose: false }],
+      equipment: [{ id: "e1", label: "Nitro tap tower", qty: 1, cents: 280000, how: "buy", disclose: false }, { id: "e2", label: "Under-counter fridge", qty: 2, cents: 9500, how: "lease", disclose: false }, { id: "e3", label: "3-compartment sink", qty: 1, cents: null, how: "partner", disclose: true }],
+      prep: [{ id: "p1", label: "Cold brew steeped overnight", where: "Commissary", disclose: true }, { id: "p2", label: "Broth portioned and chilled", where: "Commissary", disclose: true }],
+      expenses: [{ id: "x1", label: "Health permit", cents: 45000, per: "once", disclose: false }, { id: "x2", label: "Build-out allowance", cents: 600000, per: "once", disclose: false }, { id: "x3", label: "Insurance", cents: 21000, per: "month", disclose: false }],
+      terms: [share, { id: "t2", label: "Term", words: "Twelve months, renewing.", disclose: true, p: "proposed" }, { id: "t3", label: "Our floor", words: "Below 90 a day we revisit.", disclose: false, p: "assumption" }] });
+  await model("Recurring pop-ups", "popup_recurring", false, "pop_up", [{ id: "h1", days: "Sat", opens: "08:00", closes: "12:00" }],
+    [[o2, 60], [o1, 40]], A(160, 1, 10), {
+      title: "Option 2 — Saturday pop-ups", summary: "A Saturday-morning pop-up in Partner A's courtyard, set up and packed down each week.", sort: 1, disclose: ["revenue_week", "revenue_share_week", "startup_cents"],
+      staffing: [{ id: "s1", role: "Barista", count: 2, hours_per_week: 6, rate_cents: 1900, disclose: false }],
+      equipment: [{ id: "e1", label: "Pop-up tent and bar", qty: 1, cents: 120000, how: "buy", disclose: false }],
+      prep: [{ id: "p1", label: "Cold brew made the night before", where: "Commissary", disclose: true }],
+      expenses: [{ id: "x1", label: "Event permit", cents: 7500, per: "month", disclose: false }, { id: "x2", label: "Supplies", cents: 6000, per: "week", disclose: false }],
+      terms: [{ ...share, words: "10% of net sales to Partner A, settled monthly." }] });
+  await model("Pop-ups, then a café", "phased", true, "pop_up", [{ id: "h1", days: "Sat", opens: "08:00", closes: "12:00" }, { id: "h2", days: "Mon–Fri (from month 4)", opens: "06:30", closes: "13:00" }],
+    [[o1, 40], [o2, 40], [o3, 20]], A(110, 3, 11), {
+      title: "Our proposal — pop-ups first, then a café", summary: "Start with Saturday pop-ups to prove demand; open weekday mornings in month four if they clear 100 a day.", sort: 2, disclose: ["revenue_week", "revenue_share_week", "breakeven_weeks"],
+      staffing: [{ id: "s1", role: "Barista", count: 2, hours_per_week: 18, rate_cents: 1900, disclose: false }],
+      equipment: [{ id: "e1", label: "Pop-up tent and bar", qty: 1, cents: 120000, how: "buy", disclose: false }, { id: "e2", label: "Nitro tap tower (month 4)", qty: 1, cents: 280000, how: "buy", disclose: false }],
+      prep: [{ id: "p1", label: "Cold brew made the night before", where: "Commissary", disclose: true }],
+      expenses: [{ id: "x1", label: "Event permit", cents: 7500, per: "month", disclose: false }, { id: "x2", label: "Health permit (month 4)", cents: 45000, per: "once", disclose: false }],
+      terms: [{ ...share, words: "11% of net sales to Partner A, settled monthly; reviewed at month four." }] });
+  void o4;
 }
