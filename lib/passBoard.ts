@@ -10,6 +10,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Order } from "./db";
+import { eventForSale, eventIsLiveNow, FOUNDING_TENANT, type LiveEventLike } from "./eventLive";
 import { nameFrom } from "./drinks";
 import { orderClockFrom, waitingToOpen, waitingLabel } from "./ordering";
 
@@ -385,31 +386,47 @@ export function isHere(o: Pick<Order, "event_id" | "stop_id">, h: Here): boolean
   return (!!h.eventId && o.event_id === h.eventId) || (!!h.stopId && o.stop_id === h.stopId);
 }
 
-/** Where the truck is selling now, read: the live stop (live_status, while the truck is live) and the live event. */
-export async function readHere(sb: SupabaseClient): Promise<{ here: Here; error: { message: string } | null }> {
+/** Where the truck is selling now, read: the live stop (live_status, while the truck is live) and the live event of
+ *  `tenant` — the board's business (the 0482 review: the same business rule as public.event_for_sale, never an event of
+ *  another business or of none). */
+export async function readHere(sb: SupabaseClient, tenant: string): Promise<{ here: Here; error: { message: string } | null }> {
   const [ls, ev] = await Promise.all([
     sb.from("live_status").select("current_stop_id, is_live").eq("id", 1).maybeSingle(),
-    sb.from("events").select("id").eq("is_live", true).limit(1),
+    // The switch, then the calendar (lib/eventLive, 2026-12-16): an event left on past its last day is not "here".
+    sb.from("events").select("id, is_live, day, plan_days, start_time, tenant_id").eq("is_live", true),
   ]);
   const error = ls.error ?? ev.error ?? null;
   if (error) return { here: NOWHERE, error };
   const row = ls.data as { current_stop_id?: string | null; is_live?: boolean | null } | null;
-  const live = ((ev.data ?? []) as { id: string }[])[0];
+  // The event a sale made now would be filed under (lib/eventLive eventForSale — public.event_for_sale's rule and tiebreak).
+  const live = eventForSale((ev.data ?? []) as (LiveEventLike & { id: string })[], Date.now(), tenant);
   return { here: { eventId: live?.id ?? null, stopId: row?.is_live ? row.current_stop_id ?? null : null }, error: null };
+}
+
+/** The signed-in person's business (profiles.tenant_id — what public.current_tenant() reads); the founding business when
+ *  there is no session or the read fails, as 0040's stamp_tenant writes for a row with no caller. */
+export async function readMyTenant(sb: SupabaseClient): Promise<string> {
+  try {
+    const { data } = await sb.auth.getSession();
+    const uid = data.session?.user?.id;
+    if (!uid) return FOUNDING_TENANT;
+    const { data: p } = await sb.from("profiles").select("tenant_id").eq("id", uid).maybeSingle();
+    return (p as { tenant_id?: string | null } | null)?.tenant_id || FOUNDING_TENANT;
+  } catch { return FOUNDING_TENANT; }
 }
 
 type Change = { eventType?: string; new?: Record<string, unknown> | null; old?: Record<string, unknown> | null };
 /** "Here" after one change on the feed — read from the change itself, never a second read: live_status changes every few
  *  seconds while the truck broadcasts where it is (admin_set_truck_pos), and each of those changes nothing here. */
 export function hereAfter(h: Here, table: string, p: Change): Here {
-  const n = (p.new ?? {}) as { id?: string; is_live?: boolean | null; current_stop_id?: string | null };
+  const n = (p.new ?? {}) as LiveEventLike & { id?: string; current_stop_id?: string | null };
   if (table === "live_status") {
     if (p.eventType === "DELETE") return h.stopId ? { ...h, stopId: null } : h;
     const stopId = n.is_live ? n.current_stop_id ?? null : null;
     return stopId === h.stopId ? h : { ...h, stopId };
   }
   if (table === "events") {
-    if (p.eventType !== "DELETE" && n.is_live && n.id) return n.id === h.eventId ? h : { ...h, eventId: n.id };
+    if (p.eventType !== "DELETE" && eventIsLiveNow(n) && n.id) return n.id === h.eventId ? h : { ...h, eventId: n.id };
     const id = p.eventType === "DELETE" ? (p.old as { id?: string } | null)?.id : n.id;
     return id && id === h.eventId ? { ...h, eventId: null } : h;
   }

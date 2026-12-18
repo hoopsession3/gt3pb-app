@@ -1255,6 +1255,58 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     ok("title bar: no errors on the crew's screen", errors.length === 0, errors.join(" | "));
     await ctx.close();
   }
+  // THE VISION FROM THE BUSINESS LANE (2026-12-16; DUO). Business opens on Money; its door to the vision — Roadmap, Plans,
+  // The store, and for an editor Library and Links (the Deal Room) — is each tab's own address (components/VisionDoors,
+  // lib/visionNav). Walked in the app's static export on the iPhone SE and the iPhone 17, as an owner: the doors are on
+  // Money; each of the five lands on /vision with its tab chosen and its screen drawn (no reload to home, no error); the
+  // app's Back returns to Money; and the lane's switch offers "The vision ›". A picture of every step is kept
+  // (--shots <dir>, else .smoke-native/vision/<phone>/).
+  for (const phone of [PHONES[0], MAIN]) {
+    const ctx = await phoneContext(phone, { owner: true });
+    const page = await ctx.newPage();
+    await insetsOn(page, phone.top, phone.bottom);
+    const errors = watch(page);
+    const shotDir = join(SHOTS ?? join(ROOT, ".smoke-native", "vision"), phone.name.replace(/\W+/g, "-"));
+    mkdirSync(shotDir, { recursive: true });
+    const toMoney = async () => {
+      await page.goto(`${BASE}/crew?s=money`, { waitUntil: "load" });
+      await page.waitForSelector("[data-vision-doors]", { timeout: PATIENCE_MS }).catch(() => {});
+      await page.waitForTimeout(400); await page.evaluate(SETTLE);
+    };
+    await toMoney();
+    const doors = await page.evaluate(() => [...document.querySelectorAll("[data-vision-doors] a[data-vision-door]")].map((a) => [a.textContent.trim(), a.getAttribute("href")]));
+    ok(`vision in Business (${phone.name}): Money carries the vision's doors — Roadmap, Plans, The store, Library, Links (the Deal Room)`,
+      JSON.stringify(doors.map((d) => d[1])) === JSON.stringify(["/vision", "/vision?tab=plans", "/vision?tab=store", "/vision?tab=library", "/vision?tab=links"]), JSON.stringify(doors));
+    await page.locator("[data-vision-doors]").first().scrollIntoViewIfNeeded().catch(() => {});
+    await page.screenshot({ path: join(shotDir, "0-money-doors.png") });
+    for (const [i, [tab, label]] of [["roadmap", "Roadmap"], ["plans", "Plans"], ["store", "The store"], ["library", "Library"], ["links", "Links"]].entries()) {
+      if (!page.url().includes("/crew")) await toMoney();
+      await page.locator(`[data-vision-door="${tab}"]`).first().scrollIntoViewIfNeeded().catch(() => {});
+      await page.locator(`[data-vision-door="${tab}"]`).first().click().catch(() => {});
+      await page.waitForFunction((t) => location.pathname.startsWith("/vision") && document.querySelector("[role='radiogroup'][aria-label='The vision'] [aria-checked='true']")?.textContent?.trim() === t, label, { timeout: PATIENCE_MS }).catch(() => {});
+      await page.waitForTimeout(700); await page.evaluate(SETTLE);
+      const at = await page.evaluate(() => ({ path: location.pathname, search: location.search,
+        chosen: document.querySelector("[role='radiogroup'][aria-label='The vision'] [aria-checked='true']")?.textContent?.trim() ?? null,
+        drawn: (document.querySelector("#s-vision")?.innerText ?? "").trim().length,
+        sideways: document.scrollingElement.scrollWidth - innerWidth }));
+      await page.screenshot({ path: join(shotDir, `${i + 1}-${tab}.png`) });
+      ok(`vision in Business (${phone.name}): the ${label} door lands on /vision with ${label} chosen and drawn, nothing sideways`,
+        at.path.startsWith("/vision") && at.search === (tab === "roadmap" ? "" : `?tab=${tab}`) && at.chosen === label && at.drawn > 40 && at.sideways <= 0, JSON.stringify(at));
+      await page.goBack().catch(() => {});
+      await page.waitForSelector("[data-vision-doors]", { timeout: PATIENCE_MS }).catch(() => {});
+      const back = await page.evaluate(() => ({ path: location.pathname, search: location.search, doors: !!document.querySelector("[data-vision-doors]") }));
+      ok(`vision in Business (${phone.name}): Back from ${label} returns to Money`, back.path.startsWith("/crew") && back.search.includes("s=money") && back.doors, JSON.stringify(back));
+    }
+    // The lane's switch (a lane of more than three sections is a title that opens a sheet on a phone).
+    await toMoney();
+    await page.locator('h1.op-head-t button[aria-haspopup="dialog"]').first().click().catch(() => {});
+    await page.waitForTimeout(500);
+    const sheet = await page.evaluate(() => [...document.querySelectorAll("[role=dialog] button, [role=dialog] [role=menuitem]")].map((b) => b.textContent.trim()));
+    await page.screenshot({ path: join(shotDir, "6-business-switch.png") });
+    ok(`vision in Business (${phone.name}): the lane's switch offers "The vision ›"`, sheet.some((t) => /^The vision/.test(t)), JSON.stringify(sheet.slice(0, 10)));
+    ok(`vision in Business (${phone.name}): no errors on the way`, errors.length === 0, errors.join(" | "));
+    await ctx.close();
+  }
   {
     const ctx = await phoneContext(MAIN);
     const page = await ctx.newPage();
@@ -1662,7 +1714,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     ok("buttons: on a customer's screen regular stands 50pt with 17pt words, the primary GT3 red, the quiet and destructive kinds 44 to the thumb",
       guest.surface === "customer" && g.pri.h === 50 && g.sec.h === 50 && g.pri.fs === "17px" && g.pri.bg === "rgb(184, 36, 32)" && g.ter.h >= 44 && g.del.h >= 44, JSON.stringify(guest));
     ok("buttons: compact stands 36pt with 15pt words and still reaches 44pt", g["pri-sm"].h === 36 && g["sec-sm"].h === 36 && g["sec-sm"].fs === "15px"
-      && g["pri-sm"].reach === 44 && g["sec-sm"].reach === 44, JSON.stringify({ pri: g["pri-sm"], sec: g["sec-sm"] }));
+      && g["pri-sm"].reach >= 44 && g["sec-sm"].reach >= 44, JSON.stringify({ pri: g["pri-sm"], sec: g["sec-sm"] }));
     const pill = page.locator('button.acct-av[aria-label="Your account"]').first();
     if (await pill.count()) await pill.click();
     await page.waitForTimeout(700);

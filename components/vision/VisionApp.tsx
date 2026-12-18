@@ -3,6 +3,7 @@
 import "./vision.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { useSearchParams } from "next/navigation";
 import { authedFetch } from "@/lib/authedFetch";
 import { useAppStable } from "@/components/AppProvider";
 import { isDue } from "@/lib/visionResearch";
@@ -33,17 +34,36 @@ type Tab = VisionPlace["tab"];
 const EDIT_TABS: readonly Tab[] = ["links", "standard", "library", "menu", "food"];
 
 export default function VisionApp({ canEdit, isOwner = false }: { canEdit: boolean; isOwner?: boolean }) {
-  // WHERE YOU ARE, IN THE ADDRESS (IMS8 P2): the tab, the plan open and its step, the room — read once on arrival
-  // (a link, a "fix it", Back), kept in the address as you move. A tab you can't edit falls back to the roadmap.
-  const [place, setPlace] = useState<VisionPlace>(() => {
-    const p = placeOf(typeof window === "undefined" ? "" : window.location.search);
-    return !canEdit && EDIT_TABS.includes(p.tab) ? { ...p, tab: "roadmap" } : p;
-  });
+  // WHERE YOU ARE, IN THE ADDRESS (IMS8 P2): the tab, the plan open and its step, the room — read on arrival (a link,
+  // a "fix it", Back), kept in the address as you move. A tab you can't edit falls back to the roadmap.
+  // The address is the router's (useSearchParams), not window.location: on a move inside the app (a door from Business)
+  // this screen is drawn before the browser's address changes, and window.location still said /crew?s=money — the
+  // native walk (2026-12-16, DUO) saw every door but the first land on the Roadmap.
+  const routed = useSearchParams()?.toString() ?? "";
+  const fromAddress = (q: string): VisionPlace => { const p = placeOf(q); return !canEdit && EDIT_TABS.includes(p.tab) ? { ...p, tab: "roadmap" } : p; };
+  const [place, setPlace] = useState<VisionPlace>(() => fromAddress(routed));
+  // A NEW ADDRESS IS A NEW PLACE. Next keeps a visited screen's state when the app goes back to it, so the place read
+  // on arrival would stay; React's "adjust state when an input changes" (during render, not in an effect) — a new
+  // address since the last render is read once, and the place follows it when it names a different one.
+  const [seenAddress, setSeenAddress] = useState(routed);
+  if (routed !== seenAddress) {
+    setSeenAddress(routed);
+    const want = fromAddress(routed);
+    if (searchOf(place) !== searchOf(want)) setPlace(want);
+  }
   const tab = place.tab;
   const setTab = useCallback((t: Tab) => setPlace((p) => ({ ...p, tab: t, plan: null, step: null, room: null, back: t === "links" ? null : p.back })), []);
+  // The address is written only when the place has moved away from it — never on arrival, when the router is still
+  // putting the door's address in place, and not again when Next shows a kept screen with the place it left.
+  const written = useRef<string | null>(null);
   useEffect(() => {
-    const want = `/vision${searchOf(place)}`;
+    const s = searchOf(place);
+    if (written.current === s) return;
+    written.current = s;
+    if (s === searchOf(fromAddress(routed))) return;
+    const want = `/vision${s}`;
     if (`${window.location.pathname}${window.location.search}` !== want) window.history.replaceState(window.history.state, "", want);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the address is compared when the place moves, not watched
   }, [place]);
   useEffect(() => {
     const back = () => setPlace(placeOf(window.location.search));
@@ -78,7 +98,7 @@ export default function VisionApp({ canEdit, isOwner = false }: { canEdit: boole
         // A "fix it" from a link in progress: one tap back, the draft as it was (IMS8 P2; the draft is kept in this tab).
         <button type="button" className="btn-ter self-start" onClick={() => setTab("links")}>‹ Back to your link</button>
       )}
-      <Segmented label="The vision" kind="choice" value={tab} onChange={setTab}
+      <Segmented label="The vision" kind="choice" className="my-1.5" value={tab} onChange={setTab}
         options={[{ key: "roadmap", label: "Roadmap" }, { key: "plans", label: "Plans" }, { key: "store", label: "The store" }, ...(canEdit ? [{ key: "links" as const, label: "Links" }, { key: "standard" as const, label: "Standard" }, { key: "library" as const, label: "Library" }, { key: "menu" as const, label: "Menu" }, { key: "food" as const, label: "Food" }] : [])]} />
       <AsyncSection state={state} isEmpty={() => false} emptyTitle="Nothing yet" loadingLabel="Loading the plan…" errorTitle="Couldn't load the plan" errorSub="This is not an empty plan — we couldn't read it just now.">
         {(v) => (

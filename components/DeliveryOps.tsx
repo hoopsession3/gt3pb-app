@@ -457,7 +457,7 @@ function LoopQuickLog({ porches }: { porches: readonly DOrder[] }) {
   return (
     <div className="dops-loop">
       <span className="dops-loop-l">Loop returns{board.status === "error" ? " · couldn't load" : ""}</span>
-      <input className="min-h-11" inputMode="numeric" value={n} onChange={(e) => { setN(e.target.value.replace(/\D/g, "")); setMsg(null); }} placeholder="bottles" aria-label="Loop bottles returned" />
+      <input className="min-h-11 min-w-24" inputMode="numeric" value={n} onChange={(e) => { setN(e.target.value.replace(/\D/g, "")); setMsg(null); }} placeholder="bottles" aria-label="Loop bottles returned" />
       {people.length > 0 && (
         <select className="min-h-11" value={whose} onChange={(e) => setWhose(e.target.value)} aria-label="Whose bottles">
           <option value="">Whose bottles?</option>

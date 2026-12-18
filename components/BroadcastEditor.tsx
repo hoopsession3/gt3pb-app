@@ -113,7 +113,7 @@ export default function BroadcastEditor() {
       </div>
       <label className="prod-f" style={{ marginTop: 8 }}><span>Who sees it</span><select value={d.audience} onChange={(e) => set("audience", e.target.value as Draft["audience"])}>{AUDIENCES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
 
-      <div className="prod-grid" style={{ marginTop: 8 }}>
+      <div className="prod-grid stack-sm" style={{ marginTop: 8 }}>
         <label className="prod-f"><span>Button label (optional)</span><input value={d.cta_label ?? ""} onChange={(e) => set("cta_label", e.target.value)} maxLength={40} placeholder="e.g. Order now" /></label>
         <label className="prod-f"><span>Button link</span><input value={d.cta_href ?? ""} onChange={(e) => set("cta_href", e.target.value)} placeholder="/reserve" /></label>
       </div>

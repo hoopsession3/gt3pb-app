@@ -140,7 +140,10 @@ export default function StoreDesigner({ layouts, plans = [], initialId = null, c
       const r = stage.getBoundingClientRect();
       const top = sc ? r.top - sc.getBoundingClientRect().top + sc.scrollTop : r.top + window.scrollY;
       const room = sc ? sc.clientHeight - parseFloat(getComputedStyle(sc).paddingBottom || "0") : window.innerHeight;
-      const h = Math.round(Math.min(1400, Math.max(size === "phone" ? 320 : 440, room - top - 14)));
+      // The room the screen has left below what sits above the canvas, whatever that is (the vision's bar and tabs grew
+      // with DUO 47's spacing): a 440 floor on an iPad on its side pushed the canvas past the screen's foot (S1.1).
+      // 320 is the least a canvas is drawn at, on any screen; below that the page scrolls to it.
+      const h = Math.round(Math.min(1400, Math.max(320, room - top - 14)));
       stage.style.setProperty("--stage-h", `${h}px`);
     };
     measure();
@@ -458,7 +461,7 @@ export default function StoreDesigner({ layouts, plans = [], initialId = null, c
   const cover = overlaid && view === "plan" ? Math.round(Math.min(side ? 280 : 340, width * (side ? 0.4 : 0.46))) + 20 : 0;
   const doneButton = <button type="button" className="btn-sec btn-sm" aria-pressed={full} aria-label={full ? "Done — back to the vision" : "Full screen"} title={full ? "Done (Esc)" : "Full screen"} onClick={() => { if (full) leave(); else { setDock(false); setFull(true); } }}>{full ? "Done" : size === "phone" ? "⤢" : "⤢ Full screen"}</button>;
   const studio = (
-    <div ref={box} className={`vz-studio ${size === "wide" ? "wide" : size === "mid" ? "mid" : "phone"}${full ? " full" : ""}${narrow ? " narrow" : ""}${short ? " short" : ""}${side ? " side" : ""}${upright ? " upright" : ""}${libOpen && canEdit && size === "wide" && !full ? " lib" : ""}`}>
+    <div ref={box} data-region="The studio" className={`vz-studio ${size === "wide" ? "wide" : size === "mid" ? "mid" : "phone"}${full ? " full" : ""}${narrow ? " narrow" : ""}${short ? " short" : ""}${side ? " side" : ""}${upright ? " upright" : ""}${libOpen && canEdit && size === "wide" && !full ? " lib" : ""}`}>
       <div className="vz-tbar" role="toolbar" aria-label="The store designer">
         <div className="vz-tbar-l">
           {upright && doneButton}

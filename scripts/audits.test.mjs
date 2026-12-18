@@ -22,7 +22,7 @@ import { promisesIn, PLACES, CHEVRON_CEILING, DIRECTION_CEILING } from "./afford
 import { vocabularies, wordsIn, judge as judgeWords, listOf, REFUSED_CEILING } from "./vocab.audit.mjs";
 import { gesturesIn, judgeFile, staleEntries, OWN_OVERLAYS, NOT_PAGES, NO_UNSAVED, GESTURE_LAYER } from "./gesture.audit.mjs";
 import { hapticsIn, judgeFile as judgeHaptics, vocabularyOf, judgeVocabulary, HOME as HAPTICS_HOME } from "./haptics.audit.mjs";
-import { markupOf, namedBy, deadSelectorsIn, looseHoversIn, demanded, houseClasses, rawColours, pillRulesIn } from "./css.audit.mjs";
+import { markupOf, namedBy, deadSelectorsIn, looseHoversIn, demanded, houseClasses, rawColours, pillRulesIn, consoleGrammar, attributionGrammar } from "./css.audit.mjs";
 import { createRequire } from "node:module";
 import { PGlite } from "@electric-sql/pglite";
 import { join } from "node:path";
@@ -1305,6 +1305,38 @@ end $$;`;
   ok("css pills: the kit's own are the answer, not the count — and a list that mixes in one that is not still counts",
     P(".k-count{border-radius:var(--r-pill);padding:0 8px;font-size:12px}").length === 0
     && P(".k-count,.owed-chip{border-radius:var(--r-pill);padding:0 8px;font-size:12px}").length === 1);
+}
+
+// ── css.audit 13: one screen grammar (the readiness round, 2026-12-16) ──────────────────────────────
+// The lines as they stood on main (6dbb8bbb) when Readiness opened on a November event as LIVE: each must fail, and the
+// lines that replaced them must pass.
+{
+  const GOOD = ":root{--t-screen:22px;--t-metric:22px}.op-head-t{font-size:var(--t-screen)}.mkpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr))}.mkpi-v{font-size:var(--t-metric)}.tab .tl{font-size:11px;letter-spacing:0;text-transform:none}";
+  const G = (css, files = []) => consoleGrammar(css, files);
+  ok("grammar: the standard's own lines pass", G(GOOD).length === 0, G(GOOD));
+  ok("grammar: a 28px screen title fails — main's .admin .op-head-t{font-size:28px}", G(GOOD + ".admin .op-head-t{font-size:28px}").some((x) => /ONE MEASURE: \.admin \.op-head-t/.test(x)));
+  ok("grammar: a token above 22 fails", G(GOOD.replace("--t-screen:22px", "--t-screen:28px")).some((x) => /--t-screen is 28px/.test(x)));
+  ok("grammar: the 2×2 wall with a stretched odd tile fails — main's .mkpi", G(GOOD.replace("repeat(auto-fit,minmax(76px,1fr))", "1fr 1fr") + ".mkpi>.mkpi-tile:last-child:nth-child(odd){grid-column:1/-1}").length === 2);
+  ok("grammar: capitalised, tracked tab words fail — main's .tab .tl", G(GOOD + ".tab .tl{letter-spacing:.06em;text-transform:uppercase}").length === 2);
+  ok("grammar: a live light of a screen's own fails — main's .ev-led and .prep-card-livetag; the go-live switch's own dot does not",
+    G(GOOD + ".ev-led{width:9px}.prep-card-livetag{color:red}.ev-golive-dot{width:8px}.dx-lede{font-size:13px}").length === 2);
+  const FILES = [["app/crew/page.tsx", [
+    '{isEvent && ev?.is_live && <span className="k-count due">LIVE</span>}',
+    'const live = prepState.data.events.find((e) => e.is_live);',
+    '{t.op_name}{t.op_is_live ? " · 🔴 live" : ""}',
+    '{/* a comment saying LIVE and e.is_live is not code */}',
+    'const posLabel = live?.is_live',
+    '{isEvent && eventIsLiveNow(ev) && <LiveBadge />}',
+  ].join("\n")]];
+  const got = G(GOOD, FILES);
+  ok("grammar: main's LIVE count and its is_live read fail, on their lines", got.some((x) => /ONE LIVE: app\/crew\/page\.tsx:1 /.test(x)) && got.some((x) => /LIVE IS DERIVED: app\/crew\/page\.tsx:1 /.test(x)), got);
+  ok("grammar: the auto-open's e.is_live and the task sheet's 🔴 live fail", got.some((x) => /DERIVED: app\/crew\/page\.tsx:2 /.test(x)) && got.some((x) => /ONE LIVE: app\/crew\/page\.tsx:3 /.test(x)) && got.some((x) => /DERIVED: app\/crew\/page\.tsx:3 /.test(x)), got);
+  ok("grammar: a comment, the truck's live_status (live?.is_live) and lib/eventLive's answer pass", !got.some((x) => /:(4|5|6) /.test(x)), got);
+  const HOOK_MAIN = 'const { data: liveEv } = await supabaseAdmin.from("events").select("id").eq("is_live", true).maybeSingle();';
+  const HOOK_NOW = 'const { data: switchedOn } = await supabaseAdmin.from("events").select("id, is_live, day, plan_days").eq("is_live", true).maybeSingle();\nconst liveEv = eventIsLiveNow(switchedOn) ? switchedOn : null;';
+  ok("attribution: main's Square webhook (the bare switch) fails; the derived lookup passes; a live_status read is not an event's",
+    attributionGrammar([["app/api/square/webhook/route.ts", HOOK_MAIN]]).length === 1 && attributionGrammar([["app/api/square/webhook/route.ts", HOOK_NOW]]).length === 0
+    && attributionGrammar([["lib/x.ts", 'sb.from("live_status").select("is_live").eq("is_live", true)']]).length === 0);
 }
 
 console.log(`AUDIT CLASSIFIERS: ${pass} passed, ${fail} failed`);

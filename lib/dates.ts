@@ -17,14 +17,27 @@ export const etDayKey = (d: Date) => ET_FMT.format(d);
 export const etToday = () => etDayKey(new Date());
 
 const ET_PARTS = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+/** Eastern's offset from UTC at an instant, in ms (−5 h standard, −4 h daylight). */
+function etOffsetMs(ms: number): number {
+  const at = Object.fromEntries(ET_PARTS.formatToParts(new Date(ms)).map((p) => [p.type, p.value]));
+  const wall = Date.UTC(Number(at.year), Number(at.month) - 1, Number(at.day), Number(at.hour) % 24, Number(at.minute));
+  return wall - Math.floor(ms / 60000) * 60000;
+}
 /** The instant a wall-clock time on a day is in Eastern — "2026-10-17", "18:30" → 22:30Z — read the same on any phone (R7:
- *  Find Us placed an event, which carries a day and a time, by the phone's own zone among stops that carry instants). */
+ *  Find Us placed an event, which carries a day and a time, by the phone's own zone among stops that carry instants).
+ *  ON THE DAYS THE CLOCKS CHANGE (2026-12-17, the 0482 review — it read the offset at the wrong instant and was an hour
+ *  out on 16 DST cases): the offset is the one in force AT THE RESULT. A day's two offsets are tried (a day before and a
+ *  day after); the one whose instant really shows that wall time wins. A time that happens twice (1:30 on the November
+ *  day) or never (2:30 on the March day) is read as STANDARD time — what Postgres's `timestamp at time zone
+ *  'America/New_York'` does, so the app and public.event_live_at (0482) agree to the minute. */
 export function etWallMs(day: string, hhmm: string): number {
   const guess = Date.parse(`${day}T${hhmm}:00Z`);   // the wall time, read as if it were UTC
   if (!Number.isFinite(guess)) return Number.POSITIVE_INFINITY;
-  const at = Object.fromEntries(ET_PARTS.formatToParts(new Date(guess)).map((p) => [p.type, p.value]));
-  const eastern = Date.UTC(Number(at.year), Number(at.month) - 1, Number(at.day), Number(at.hour) % 24, Number(at.minute));
-  return guess + (guess - eastern);   // Eastern's clock then, less the instant: its offset, added back
+  const H = 3_600_000;
+  const offs = [...new Set([etOffsetMs(guess - 24 * H), etOffsetMs(guess + 24 * H)])];
+  const shows = offs.filter((o) => etOffsetMs(guess - o) === o);
+  const o = shows.length === 1 ? shows[0] : Math.min(...offs);   // twice or never: standard (the smaller offset)
+  return guess - o;
 }
 
 // ── AN EDITOR'S DAY AND CLOCK, EASTERN (R33, 2026-10-18 — the audit's FE11-06) ──────────────────────────────────────

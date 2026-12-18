@@ -18,11 +18,10 @@
 -- stops (a busy table's lock wait ran out), the ones above it stay applied and nothing below it runs — paste the file
 -- again a moment later; a migration already applied changes nothing the second time.
 -- pending-from: 0483
--- generated-at: 2026-12-17
+-- generated-at: 2026-12-18
 -- pending-count: 0
 -- ledger-read-from: https://app.gt3pb.com/api/migrations
 -- held: 0474_a_customer_book_is_the_owners_and_a_wrong_link_is_counted.sql — NOT in this file; applied by hand once the condition in its header is met
--- held: 0481_design_studio.sql — NOT in this file; applied by hand once the condition in its header is met
 -- held: 0483_ai_spend_is_held_before_it_is_spent.sql — NOT in this file; applied by hand once the condition in its header is met
 -- Nothing is pending but the held migration(s) named above, which are applied by hand, each on its own yes.
 -- This file is kept (rather than deleted) so the command that regenerates it stays in one

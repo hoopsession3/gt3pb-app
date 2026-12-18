@@ -126,7 +126,7 @@ export default function TitleBar() {
             </button>
           )}
           <button type="button" onClick={scrollToTop} aria-label={`${title} — back to the top`}
-            className={`absolute left-1/2 h-11 max-w-[52%] -translate-x-1/2 cursor-pointer appearance-none truncate border-0 bg-transparent px-2 font-sans text-body font-semibold text-cream transition-[opacity,visibility] duration-200 ${compact ? "visible opacity-100" : "invisible opacity-0"}`}>
+            className={`absolute left-1/2 h-11 min-w-11 max-w-[52%] -translate-x-1/2 cursor-pointer appearance-none truncate border-0 bg-transparent px-2 font-sans text-body font-semibold text-cream transition-[opacity,visibility] duration-200 ${compact ? "visible opacity-100" : "invisible opacity-0"}`}>
             {title}
           </button>
         </div>

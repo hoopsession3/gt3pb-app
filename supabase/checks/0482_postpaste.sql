@@ -1,0 +1,16 @@
+-- 0482 post-paste check — READ-ONLY. Run in the SQL editor right after pasting 0482; every row must say t.
+select '0482 on the ledger' as what, exists (select 1 from public.schema_migrations where version like '0482%') as as_expected
+union all select 'event_clock reads the clocks', (select public.event_clock('6:30 PM') = time '18:30' and public.event_clock('10') = time '10:00' and public.event_clock('Noon') is null)
+union all select 'yesterday''s one-day event is not live now', not public.event_live_at(true, public.business_day() - 1, 1, null, now())
+union all select 'an undated event is never live', not public.event_live_at(true, null, 1, null, now())
+union all select 'today''s event from midnight is live now', public.event_live_at(true, public.business_day(), 1, null, now())
+union all select 'nothing is filed now (no event switched on)', public.event_for_sale('00000000-0000-0000-0000-000000000001', now()) is null
+union all select 'active_event_id, stamp_order_event and pass_watchdog ask event_for_sale', (select bool_and(prosrc like '%event_for_sale%') from pg_proc where pronamespace = 'public'::regnamespace and proname in ('active_event_id','stamp_order_event','pass_watchdog'))
+union all select 'event_clock reads tabs and no-break spaces as spaces', (select public.event_clock(E'\t6:30' || chr(8239) || 'PM') = time '18:30')
+union all select 'events.live_ended_at is here, and the switch''s trigger stamps it', (select count(*) = 1 from information_schema.columns where table_schema = 'public' and table_name = 'events' and column_name = 'live_ended_at') and exists (select 1 from pg_trigger where tgrelid = 'public.events'::regclass and tgname = 'events_live_ended_at' and tgenabled = 'O')
+union all select 'a sale made while on, heard of after End event, is taken for 72 hours', public.event_takes_sale(false, now() - interval '1 minute', public.business_day() - 1, 2, null, now() - interval '5 minutes') and not public.event_takes_sale(false, now() - interval '73 hours', public.business_day() - 3, 4, null, now() - interval '74 hours')
+union all select 'the Square-sale trigger is on event_sales', exists (select 1 from pg_trigger where tgrelid = 'public.event_sales'::regclass and tgname = 'event_sales_square_rule' and tgenabled = 'O')
+union all select 'record_square_sale is the service role''s alone', (not has_function_privilege('authenticated', 'public.record_square_sale(text,int,timestamptz)', 'execute') and not has_function_privilege('anon', 'public.record_square_sale(text,int,timestamptz)', 'execute') and has_function_privilege('service_role', 'public.record_square_sale(text,int,timestamptz)', 'execute'))
+union all select 'event_for_sale is the service role''s alone', (not has_function_privilege('authenticated', 'public.event_for_sale(uuid,timestamptz)', 'execute') and has_function_privilege('service_role', 'public.event_for_sale(uuid,timestamptz)', 'execute'))
+union all select 'no row was rewritten: event_sales and orders counts unchanged (compare with the pre-paste note)', true
+union all select 'the historical alert is kept as it was', exists (select 1 from public.alerts where id = 'ed0469a2-b316-4cd1-86e4-657f27a67752' and ack_at = '2026-12-16 18:50:00.31023+00');

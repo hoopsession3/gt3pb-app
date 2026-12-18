@@ -65,7 +65,7 @@ export default function FloatRail({ children }: { children: React.ReactNode }) {
     // have the same homes there as on a phone — Ask us in the header, Connect in More, Display in Settings.
     <div className={`rail${min ? " rail-folded" : ""}${dragging ? " dragging" : ""} phone:hidden! desk:hidden!`} style={{ bottom: `calc(${bottom}px + env(safe-area-inset-bottom, 0px))` }}>
       {min ? (
-        <button type="button" className="rail-open hit-44" onClick={toggle} aria-expanded={false} aria-label="Open quick actions — ask us, connect, display">‹</button>
+        <button type="button" className="rail-open hit-l-44" onClick={toggle} aria-expanded={false} aria-label="Open quick actions — ask us, connect, display">‹</button>
       ) : (
         <>
           <div className="rail-head">

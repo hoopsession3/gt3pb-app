@@ -176,6 +176,10 @@
    draws an ::after of its own. A scroll row clips what spills outside it: give the row the room (padding). */
 @utility hit-44 { position: relative; &::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); } }
 @utility hit-y-44 { position: relative; &::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 44px); transform: translateY(-50%); } }
+/* `hit-l-44` grows to 44 leftward only, for a control flush against the screen's right edge (the rail's folded tab,
+   components/FloatRail, 28 wide so its middle is 14 in): a centred reach would put half its extra width past the
+   edge, where no finger can land. */
+@utility hit-l-44 { position: relative; &::after { content: ""; position: absolute; right: 0; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translateY(-50%); } }
 
 /* A ROW WITH A LONG PRESS (2026-10-08, the navigation round: components/LongPress). On a touch screen the press
    is the row's: its words start no selection and iOS shows no callout (a link's preview, Copy). Its fields still
