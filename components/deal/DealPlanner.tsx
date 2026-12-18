@@ -92,7 +92,7 @@ export default function DealPlanner({ d, onSaved }: { d: Deal; onSaved: () => vo
         {ASSUMPTION_KEYS.map((k) => {
           const a = aOf(cur)[k];
           return (
-            <div key={k} className="grid grid-cols-1 gap-1.5 min-[700px]:grid-cols-3">
+            <div key={k} className="flex flex-col gap-1.5">
               <span className="text-footnote">{ASSUMPTION_WORD[k].label} <span className={PROVENANCE_TAG[a.p]}>{PROVENANCE_WORD[a.p]}</span></span>
               <input aria-label={`${ASSUMPTION_WORD[k].label} (${ASSUMPTION_WORD[k].unit})`} inputMode="decimal" value={a.v ?? ""} placeholder={ASSUMPTION_WORD[k].unit}
                 onChange={(e) => { const t = e.target.value.trim(); const v = t === "" ? null : Number(t); setA(cur, k, { v: v != null && Number.isFinite(v) && v >= 0 ? v : null }); }} />
