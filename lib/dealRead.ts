@@ -22,11 +22,7 @@ export type ModelOffering = { id: string; model_id: string; offering_id: string;
 export type Deal = {
   opp: DealOpp; facts: Fact[]; meetings: Meeting[]; tasks: Task[];
   models: Model[]; modelOfferings: ModelOffering[]; offerings: Offering[]; items: OfferingItem[]; sources: Sources;
-  /** 0485 isn't applied yet: the tables aren't there (the screen says so, and what to do). */
-  missing: boolean;
 };
-
-const absent = (e: { code?: string; message?: string } | null) => !!e && (e.code === "42P01" || e.code === "PGRST205" || /does not exist|schema cache/i.test(e.message ?? ""));
 
 export async function readDeal(sb: SupabaseClient, oppId: string): Promise<Deal> {
   const o = await sb.from("opportunities").select("id, stage, value_cents, next_step, next_step_at, vendors(id, name, vendor_type), deals(title)").eq("id", oppId).maybeSingle();
@@ -35,8 +31,8 @@ export async function readDeal(sb: SupabaseClient, oppId: string): Promise<Deal>
   const row = o.data as unknown as { id: string; stage: string; value_cents: number | null; next_step: string | null; next_step_at: string | null; vendors: DealOpp["vendor"]; deals: { title: string } | null };
   const opp: DealOpp = { id: row.id, stage: stageOf(row.stage), value_cents: row.value_cents, next_step: row.next_step, next_step_at: row.next_step_at, vendor: row.vendors, deal_title: row.deals?.title ?? null };
 
-  // arrives-with: 0485 — before it's applied these five reads answer "no such table"; the screen says the workspace is on its
-  // way (missing) and the account still opens. The model offerings are read only once the models are (below).
+  // 0485 is applied in production (the live ledger, 2026-12-18), so the "arrives with 0485" path went: a read that fails
+  // here is a failure, said in plain words. The model offerings are read only once the models are (below).
   const [facts, meetings, models, offerings, items] = await Promise.all([
     sb.from("deal_facts").select("*").eq("opportunity_id", oppId).order("sort").order("created_at").limit(1000),
     sb.from("meeting_notes").select("id, title, met_on, summary, visibility").eq("opportunity_id", oppId).is("archived_at", null).order("met_on", { ascending: false }).limit(200),
@@ -44,9 +40,6 @@ export async function readDeal(sb: SupabaseClient, oppId: string): Promise<Deal>
     sb.from("offerings").select("id, name, family, blurb, status, sort").order("family").order("sort").order("name").limit(500),
     sb.from("offering_items").select("id, offering_id, ref_kind, qty, sort, product_id, food_item_id, subscription_key, deal_id").order("sort").limit(2000),
   ]);
-  if ([facts.error, models.error, offerings.error, items.error].some(absent)) {
-    return { opp, facts: [], meetings: [], tasks: [], models: [], modelOfferings: [], offerings: [], items: [], sources: await readSources(sb), missing: true };
-  }
   for (const r of [facts, meetings, models, offerings, items]) if (r.error) throw new Error(r.error.message);
   const ms = (models.data ?? []) as Model[];
   const meetingRows = (meetings.data ?? []) as Meeting[];
@@ -57,12 +50,12 @@ export async function readDeal(sb: SupabaseClient, oppId: string): Promise<Deal>
       .or([`opportunity_id.eq.${oppId}`, ...(meetingRows.length ? [`meeting_note_id.in.(${meetingRows.map((m) => m.id).join(",")})`] : [])].join(",")).order("sort"),
     readSources(sb),
   ]);
-  if (mo.error) throw new Error(mo.error.message);
+  for (const r of [mo, tasks]) if (r.error) throw new Error(r.error.message);
   return {
-    opp, facts: (facts.data ?? []) as Fact[], meetings: meetingRows, tasks: tasks.error ? [] : ((tasks.data ?? []) as Task[]),
+    opp, facts: (facts.data ?? []) as Fact[], meetings: meetingRows, tasks: (tasks.data ?? []) as Task[],
     models: ms.map((m) => ({ ...m, disclose: m.disclose ?? [] })), modelOfferings: (mo.data ?? []) as ModelOffering[],
     offerings: (offerings.data ?? []) as Offering[], items: ((items.data ?? []) as OfferingItem[]).map((i) => ({ ...i, qty: Number(i.qty) })),
-    sources, missing: false,
+    sources,
   };
 }
 
