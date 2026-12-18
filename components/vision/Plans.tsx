@@ -78,7 +78,7 @@ export default function Plans({ programs, plans, needs, deps, asks, layouts, rea
     <div className="vz">
       <div className="vz-top">
         <p className="vz-sub">Every way in, as its own plan — in the phases they&apos;d happen, each with the gate that says when it goes.</p>
-        <Segmented label="Show" kind="choice" value={view} onChange={setView} options={[{ key: "phases", label: "Phases" }, { key: "compare", label: "Side by side" }]} />
+        <Segmented label="Show" kind="choice" className="my-1.5" value={view} onChange={setView} options={[{ key: "phases", label: "Phases" }, { key: "compare", label: "Side by side" }]} />
       </div>
       {canEdit && <Advisor plans={plans} needs={needs} deps={deps} layouts={layouts} onOpen={setCaseId} />}
       {withPlans.length === 0 && <p className="vz-sub">No plans yet{canEdit ? " — start one below." : "."}</p>}
@@ -384,7 +384,7 @@ function PlanCase({ plan: p, plans, needs, deps, asks, layouts, canEdit, isOwner
         <h2 className="vz-h">{FORMAT[p.format].mark} {p.name}</h2>
         <div className="vz-meta"><span className={TAG[PLAN_STATUS[p.status].tone]}>{PLAN_STATUS[p.status].word}</span><span>{sqftWords(p, room)} · {DEAL_WORD[p.deal]}{p.place ? ` · ${p.place}` : ""}</span></div>
       </div>
-      <Segmented label="The case" kind="choice" value={step} onChange={setStep} options={[{ key: "plan", label: "The plan" }, { key: "traffic", label: "Traffic" }, { key: "room", label: "The room" }, { key: "money", label: "Money" }]} />
+      <Segmented label="The case" kind="choice" className="my-1.5" value={step} onChange={setStep} options={[{ key: "plan", label: "The plan" }, { key: "traffic", label: "Traffic" }, { key: "room", label: "The room" }, { key: "money", label: "Money" }]} />
       {step === "plan" ? (
         <div className="grid gap-4 grid-cols-1 min-[1100px]:grid-cols-2 min-[1100px]:items-start">
           <div className="flex flex-col gap-2 min-w-0">

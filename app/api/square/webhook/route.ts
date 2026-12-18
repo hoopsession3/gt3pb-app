@@ -6,6 +6,7 @@ import { moneyPlain } from "@/lib/money";
 import { squareSignatureOk } from "@/lib/webhookSignature";
 import { route } from "@/lib/apiRoute";
 import { errorMessage } from "@/lib/errorMessage";
+import { eventForSale, squarePaidAt, isMissingFunction, FOUNDING_TENANT, type LiveEventLike } from "@/lib/eventLive";
 
 export const runtime = "nodejs"; // needs node crypto + raw body
 
@@ -202,16 +203,32 @@ async function post(req: Request) {
         // walk-up sale moved to whatever event was live at that moment, or to none, and each event's takings moved with
         // it. The event is named once, when the sale is first written; a later word about it changes only its amount.
         const amount = p?.amount_money?.amount ?? 0;
-        const { data: liveEv } = await supabaseAdmin.from("events").select("id").eq("is_live", true).maybeSingle();
-        ({ error: err } = await supabaseAdmin.from("event_sales").insert({
-          square_payment_id: p.id,
-          event_id: liveEv?.id ?? null,
-          source: "square",
-          amount_cents: amount,
-        }));
-        // scoped-by: square_payment_id carries a UNIQUE index (the upsert's own conflict target) and is minted by Square,
-        // which signs this request — at most one row, the one written above on the payment's first word.
-        if ((err as { code?: string } | null)?.code === "23505") ({ error: err } = await supabaseAdmin.from("event_sales").update({ amount_cents: amount }).eq("square_payment_id", p.id));
+        // THE SALE'S OWN TIME, AND THE DATABASE'S RULE (2026-12-16, docs/incidents/2026-11-20-stale-live-event.md). A sale
+        // is filed under the event live WHEN IT WAS MADE — Square's created_at for the payment, not when this webhook
+        // arrived (Square retries for hours) — by one rule: switched on, dated, inside its window from its authorized start
+        // to the end of its last day (Eastern), of this business, the latest start winning a tie. With 0482 applied the
+        // database decides (record_square_sale → event_for_sale; a BEFORE INSERT trigger holds every Square row to the same
+        // rule, so no writer can file a sale differently). Before 0482, the app's twin of the rule (lib/eventLive
+        // eventForSale) decides, with the same inputs — scripts/db.eventwindow.test.mjs fails if the two ever disagree.
+        const paidAt = squarePaidAt(p);
+        // Typed like every call (R31): lib/database.types is written from the migrations, held 0482 among them. Until 0482
+        // is applied the function is missing in production, which isMissingFunction reads as "use the app's twin".
+        const viaDb = await supabaseAdmin.rpc("record_square_sale", { p_payment_id: p.id, p_amount_cents: amount, p_paid_at: paidAt });
+        if (!viaDb.error) err = null;
+        else if (!isMissingFunction(viaDb.error)) err = viaDb.error;
+        else {
+          const { data: switchedOn } = await supabaseAdmin.from("events").select("id, is_live, day, plan_days, start_time, tenant_id").eq("is_live", true);
+          const liveEv = eventForSale((switchedOn ?? []) as (LiveEventLike & { id: string })[], Date.parse(paidAt), FOUNDING_TENANT);
+          ({ error: err } = await supabaseAdmin.from("event_sales").insert({
+            square_payment_id: p.id,
+            event_id: liveEv?.id ?? null,
+            source: "square",
+            amount_cents: amount,
+          }));
+          // scoped-by: square_payment_id carries a UNIQUE index (the upsert's own conflict target) and is minted by Square,
+          // which signs this request — at most one row, the one written above on the payment's first word.
+          if ((err as { code?: string } | null)?.code === "23505") ({ error: err } = await supabaseAdmin.from("event_sales").update({ amount_cents: amount }).eq("square_payment_id", p.id));
+        }
         // An office payment link paid → auto-mark the business order + store the payment id (0221),
         // which also powers the walk-up dedupe. Best-effort: non-office payments match zero rows,
         // and a failure here must never make Square retry the whole event.

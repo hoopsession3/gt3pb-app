@@ -5109,6 +5109,65 @@ ok("no status = not active", PL.planActive({ plan: "pro", billing_status: null, 
   ok("door: the slow way stays — app/page.tsx still sends a guest to /truck itself", /router\.replace\("\/truck"\)/.test(code(read("app/page.tsx"))));
 }
 
+// ── LIVE IS THE SWITCH AND THE CALENDAR (2026-12-16; docs/incidents/2026-11-20-stale-live-event.md) ─────────────────
+// Production: "C.O.R.E. Strong Pilates", 2026-11-20, one day, switched on until 2026-12-16. lib/eventLive is the one rule —
+// switched on, dated, inside [its day at its start time, midnight after its last day), Eastern; the latest start wins a tie;
+// a sale only under its own business's event. scripts/db.eventwindow.test.mjs holds the SQL twin (0482) to the same cases.
+{
+  const EL = require("../.smoke/eventLive.js");
+  const et = (day, hm) => Date.parse(`${day}T${hm}:00-05:00`);   // December: Eastern is UTC−5
+  const dec16 = et("2026-12-16", "14:00");
+  const stale = { is_live: true, day: "2026-11-20", plan_days: 1 };
+  ok("live: the production case — Nov 20, one day, read on Dec 16 — is ended, not live", EL.eventLiveState(stale, dec16) === "ended" && EL.eventIsStaleLive(stale, dec16) && !EL.eventIsLiveNow(stale, dec16));
+  ok("live: today, no start time — live from midnight Eastern to the next midnight", EL.eventIsLiveNow({ is_live: true, day: "2026-12-16" }, et("2026-12-16", "00:00"))
+    && EL.eventIsLiveNow({ is_live: true, day: "2026-12-16" }, et("2026-12-16", "23:59")) && !EL.eventIsLiveNow({ is_live: true, day: "2026-12-16" }, et("2026-12-17", "00:00")));
+  const ten = { is_live: true, day: "2026-12-16", start_time: "10:00 am" };
+  ok("live: 1 · switched on before its authorized start it is early — no sale, not drawn live", EL.eventLiveState(ten, et("2026-12-16", "09:59")) === "early" && !EL.eventIsStaleLive(ten, et("2026-12-16", "09:59"))
+    && EL.eventIsLiveNow(ten, et("2026-12-16", "10:00")));
+  ok("live: 1 · a future event switched on today attracts nothing", EL.eventLiveState({ is_live: true, day: "2026-12-20" }, dec16) === "early");
+  ok("live: 2 · an undated event switched on is never live — undated, offered End event", EL.eventLiveState({ is_live: true, day: null }, dec16) === "undated" && EL.eventIsStaleLive({ is_live: true, day: null }, dec16) && EL.eventEndedWords({ day: null }) === "No date set");
+  ok("live: a three-day event is live through its last day, ended the day after", EL.eventIsLiveNow({ is_live: true, day: "2026-12-14", plan_days: 3 }, dec16)
+    && EL.eventLiveState({ is_live: true, day: "2026-12-13", plan_days: 3 }, dec16) === "ended");
+  ok("live: switched off is off, whatever the calendar", EL.eventLiveState({ is_live: false, day: "2026-12-16" }, dec16) === "off" && !EL.eventIsStaleLive(null));
+  ok("live: plan_days missing, zero or junk counts as one day", EL.eventLastDay({ day: "2026-11-20", plan_days: null }) === "2026-11-20" && EL.eventLastDay({ day: "2026-11-20", plan_days: 0 }) === "2026-11-20" && EL.eventLastDay({ day: "2026-11-30", plan_days: 3 }) === "2026-12-02");
+  ok("live: start times — H, H:MM, am/pm, 24h; anything else starts the day", EL.eventClock("10") === "10:00" && EL.eventClock("6pm") === "18:00" && EL.eventClock("6:30 PM") === "18:30"
+    && EL.eventClock("12am") === "00:00" && EL.eventClock("12pm") === "12:00" && EL.eventClock("18:30") === "18:30" && EL.eventClock("13pm") === null && EL.eventClock("Noon") === null && EL.eventClock("24:00") === null);
+  ok("live: across the DST change the window is Eastern's wall clock (Nov 1 2026, 10:00 EST = 15:00Z)", EL.eventWindow({ day: "2026-11-01", start_time: "10" }).opensMs === Date.parse("2026-11-01T15:00:00Z"));
+  const evs = [{ id: "a", is_live: true, day: "2026-12-16", start_time: "9", tenant_id: "T" }, { id: "b", is_live: true, day: "2026-12-15", plan_days: 2, start_time: "18:00", tenant_id: "T" },
+    { id: "c", is_live: true, day: "2026-12-16", start_time: "11", tenant_id: "OTHER" }];
+  ok("live: 4 · several qualify — the latest start wins, then the greatest id", EL.eventForSale(evs, dec16, "T").id === "a"
+    && EL.eventForSale([{ id: "x1", is_live: true, day: "2026-12-16", tenant_id: EL.FOUNDING_TENANT }, { id: "x9", is_live: true, day: "2026-12-16", tenant_id: EL.FOUNDING_TENANT }], dec16).id === "x9");
+  ok("live: 5 · a sale is filed only under its own business's event (none named: the founding one), never one with no business",
+    EL.eventForSale(evs, dec16, "OTHER").id === "c" && EL.eventForSale([evs[2]], dec16, "T") === null
+    && EL.eventForSale([{ id: "n", is_live: true, day: "2026-12-16" }], dec16) === null && EL.eventForSale([{ id: "n", is_live: true, day: "2026-12-16" }], dec16, "T") === null);
+  ok("live: DST — the offset at the result: 6am on the spring-forward day is 10:00Z; 1:30 on the fall-back day, and 2:30 that never happens, are standard time (Postgres's reading)",
+    EL.eventWindow({ day: "2026-03-08", start_time: "6am" }).opensMs === Date.parse("2026-03-08T10:00:00Z") && EL.eventWindow({ day: "2026-11-01", start_time: "1:30" }).opensMs === Date.parse("2026-11-01T06:30:00Z")
+    && EL.eventWindow({ day: "2026-03-08", start_time: "2:30" }).opensMs === Date.parse("2026-03-08T07:30:00Z") && EL.eventWindow({ day: "2026-03-08", plan_days: 1 }).closesMs === Date.parse("2026-03-09T04:00:00Z"));
+  ok("live: a start time's whitespace — tabs, newlines, no-break spaces — is a space; wide digits are not digits",
+    EL.eventClock("\t10") === "10:00" && EL.eventClock("6:30\u202fPM") === "18:30" && EL.eventClock("\u3000 10") === "10:00" && EL.eventClock("１０") === null && EL.eventClock("10:00:00") === null);
+  {
+    const H = 3600000, at = dec16 - 60000, off = (endMs) => ({ id: "g", is_live: false, day: "2026-12-16", tenant_id: EL.FOUNDING_TENANT, live_ended_at: new Date(endMs).toISOString() });
+    ok("live: a sale made before End event, its webhook after, is the event's for 72 hours; after End event, or past 72 hours, it isn't",
+      EL.eventForSale([off(dec16)], at, undefined, dec16 + 1000)?.id === "g" && EL.eventForSale([off(dec16 - 2 * 60000)], at, undefined, dec16) === null
+      && EL.eventTakesSale(off(dec16), at, dec16 + 71 * H) && !EL.eventTakesSale(off(dec16), at, dec16 + 73 * H) && EL.SALE_GRACE_MS === 72 * H);
+  }
+  ok("live: 3 · a Square payment's own time, never the future", EL.squarePaidAt({ created_at: "2026-12-15T19:00:00Z" }, dec16) === "2026-12-15T19:00:00.000Z"
+    && EL.squarePaidAt({ created_at: "2027-01-01T00:00:00Z" }, dec16) === new Date(dec16).toISOString() && EL.squarePaidAt({}, dec16) === new Date(dec16).toISOString());
+  ok("live: only a missing function sends the webhook to its fallback", EL.isMissingFunction({ code: "PGRST202" }) && EL.isMissingFunction({ code: "42883" }) && !EL.isMissingFunction({ code: "23505" }) && !EL.isMissingFunction(null));
+  {
+    const rd = (f) => require("node:fs").readFileSync(require("node:path").join(__dirname, "..", f), "utf8");
+    const hook = rd("app/api/square/webhook/route.ts"), pb = rd("lib/passBoard.ts"), m = rd("supabase/migrations/0482_live_is_the_switch_and_the_calendar.sql");
+    ok("attribution: the webhook asks the database (record_square_sale) at the payment's own time, and falls back to the same rule only when 0482 isn't there",
+      /rpc\("record_square_sale", \{ p_payment_id: p\.id, p_amount_cents: amount, p_paid_at: paidAt \}\)/.test(hook) && /const paidAt = squarePaidAt\(p\);/.test(hook)
+      && /else if \(!isMissingFunction\(viaDb\.error\)\) err = viaDb\.error;/.test(hook) && /eventForSale\(\(switchedOn \?\? \[\]\)/.test(hook) && !/select\("id"\)\.eq\("is_live", true\)/.test(hook));
+    ok("attribution: the Pass's 'here' is eventForSale's answer, read and feed", /const live = eventForSale\(/.test(pb) && /eventIsLiveNow\(n\) && n\.id/.test(pb));
+    ok("attribution: 0482 — one rule in SQL, the order trigger, every Square row and the watchdog; held until the owner signs",
+      /create or replace function public\.event_live_at/.test(m) && /new\.event_id := public\.event_for_sale\(v_tenant, coalesce\(new\.created_at, now\(\)\)\)/.test(m) && /create trigger events_live_ended_at before update of is_live on public\.events/.test(m)
+      && /create trigger event_sales_square_rule before insert on public\.event_sales/.test(m) && /where e\.id = public\.event_for_sale\(v_tenant, now\(\)\)/.test(m)
+      && /"file": "0482_live_is_the_switch_and_the_calendar\.sql"/.test(rd("supabase/held.json")));
+  }
+}
+
 // ── READINESS COUNTS WHAT IS AHEAD, AND A TILE LANDS WHERE IT SAYS (2026-10-03) ─────────────────
 // Ryan: "I clicked on each metric and it just scrolled to the bottom." Under the tiles, July and
 // August events read "Not started". lib/readiness is the one rule for what is still prep;
@@ -5256,7 +5315,7 @@ ok("no status = not active", PL.planActive({ plan: "pro", billing_status: null, 
       /className=\{a\.primary \? "btn-pri btn-sm" : a\.quiet \? "btn-ter" : "btn-sec btn-sm"\}/.test(read("components/RecordWays.tsx"))
       && /<button type="button" className="btn-sec btn-sm" onClick=\{onNothing\}/.test(read("components/RecordWays.tsx"))
       && /<Icon name="check" \/> Complete \{isEvent \? "event" : "stop"\}/.test(read("components/crew/OwnerDetails.tsx")) && /className="btn-pri btn-sm" onClick=\{\(\) => \{ setRecap\(f\.recap/.test(read("components/crew/OwnerDetails.tsx"))
-      && /\.btn-sm::after\{content:"";position:absolute;left:0;right:0;top:-4px;bottom:-4px\}/.test(read("app/globals.css")) && !/\.ownerdet-wrap-actions button\{/.test(read("app/globals.css")));
+      && /\.btn-sm::after\{content:"";position:absolute;left:0;right:0;top:-6px;bottom:-6px\}/.test(read("app/globals.css")) && !/\.ownerdet-wrap-actions button\{/.test(read("app/globals.css")));
   }
 }
 
@@ -5377,7 +5436,7 @@ ok("no status = not active", PL.planActive({ plan: "pro", billing_status: null, 
     // today and not live (make it live), live (the numbers); anything else draws nothing.
     ok("heads-up: its honest states — still reading draws nothing, a failed read is said, today and not live, and quiet otherwise",
       /if \(ev === undefined \|\| \(ev === null && next === undefined\)\) return null;/.test(hud) && /sub="Today — not live yet"/.test(idle)
-        && /if \(next === undefined \|\| next === null \|\| next\.day !== localToday\(\)\) return null;/.test(idle) && !/where/.test(hud) && !/Next event/.test(hud));
+        && /if \(next === undefined \|\| next === null \|\| next\.day !== localToday\(\)\) return staleCard;/.test(idle) && /const staleCard = stale \? \(/.test(idle) && !/where/.test(hud) && !/Next event/.test(hud));
     ok("heads-up: today's event can be made live from here, through the one RPC that owns the rule", /setEventLive\(supabase, next\.id, true\)/.test(idle) && /label: "Make it live"/.test(idle));
     ok("heads-up: today's event opens its record", /openRecord\("event", next\.id\)/.test(idle));
     ok("heads-up: no box inside the panel's box — the idle state draws no EmptyState", !/<EmptyState/.test(idle) && /<WayButtons/.test(idle));
@@ -5559,7 +5618,7 @@ ok("no status = not active", PL.planActive({ plan: "pro", billing_status: null, 
   ok("today's op: the brief is inside the button as spans, so the card is one valid tap target",
     /<span className="myday-brief">/.test(head) && /<span className="myday-brief-row">/.test(head) && !/<div className="myday-brief/.test(head));
   ok("today's op: 'Make it live' sits on the card for whoever may throw it — today, not live, not wrapped — through lib/wrap",
-    /canGoLive && !op\.is_live && !done && \(/.test(head) && /setEventLive\(supabase, id, true\)/.test(head) && /canGoLive=\{isAdmin\}/.test(crew));
+    /canGoLive && eventLiveState\(op\) === "off" && !done && \(/.test(head) && /setEventLive\(supabase, id, true\)/.test(head) && /canGoLive=\{isAdmin\}/.test(crew));
   ok("today's op: the record runs today from where the event is — live switch and the wrap, for an admin, the day itself",
     /Number\(e\.days_away\) === 0 && e\.stage !== "done" && can\.admin/.test(evRec) && /label: "Make it live"/.test(evRec) && /label: "Take it offline"/.test(evRec) && /label: "It's over — wrap it up"/.test(evRec));
   ok("records: a sheet offers only the writes the viewer's role may make (the database refuses the rest)",
@@ -5569,7 +5628,7 @@ ok("no status = not active", PL.planActive({ plan: "pro", billing_status: null, 
     && /if \(\(w === "venue" \|\| w === "route"\) && !can\.manage\) continue;/.test(stRec)
     && /\{can\.prep && \(/.test(evRec) && /\{can\.prep && \(/.test(stRec));
   ok("today's op: the headline reads active events with their brief and stage, and is the one card for them",
-    !/myday-ev/.test(crew) && /from\("events"\)\.select\("id, title, day_label, is_live, stage"\)\.eq\("day", localToday\(\)\)\.is\("archived_at", null\)/.test(head)
+    !/myday-ev/.test(crew) && /from\("events"\)\.select\("id, title, day, plan_days, start_time, day_label, is_live, stage"\)\.eq\("day", localToday\(\)\)\.is\("archived_at", null\)/.test(head)
     && /from\("event_ops"\)/.test(head) && !/field_ops/.test(head) && (crew.match(/<DayHeadline /g) || []).length === 1);
   ok("headline: every read throws on failure — the error branch it had could never be reached",
     /if \(ev\.error\) throw new Error/.test(head) && /if \(o\.error\) throw new Error/.test(head));
@@ -6366,7 +6425,7 @@ ok("no status = not active", PL.planActive({ plan: "pro", billing_status: null, 
   ok("permits: the database test runs in db:test", /node scripts\/db\.compliance\.test\.mjs/.test(require("../package.json").scripts["db:test"]));
   ok("permits: the rule sheet is painted and held by the design ratchet — its forms are sections, not boxes in a box",
     /scripts\/fixtures\/rule-sheet\.html/.test(read("scripts/design.ratchet.mjs")) && /export const RULE_SHEET = \{ depth: 3, tap: 44, text: 11 \};/.test(read("scripts/design.ratchet.mjs"))
-    && /className=\{`k-chip\$\{leadBasis === b \? " on" : ""\}`\}/.test(read("components/ComplianceRuleRecord.tsx")) && /\.k-chip::after\{content:"";position:absolute;inset:-4px 0\}/.test(read("app/globals.css")));
+    && /className=\{`k-chip\$\{leadBasis === b \? " on" : ""\}`\}/.test(read("components/ComplianceRuleRecord.tsx")) && /\.k-chip::after\{content:"";position:absolute;left:0;right:0;top:50%;height:max\(100%,44px\);transform:translateY\(-50%\)\}/.test(read("app/globals.css")));
 }
 
 // ── MY DAY: ONE TASK, ONE PLACE (2026-10-04) ───────────────────────────────────────────────────
@@ -6711,7 +6770,7 @@ ok("no status = not active", PL.planActive({ plan: "pro", billing_status: null, 
     && !/money|isLeader/.test(myDay.slice(0, myDay.indexOf(") {"))));
   // The stale left the line of chips for the list itself (2026-10-12): one row, "N to decide", into the same sheet.
   ok("today round: what else is waiting is one line of chips, one tap each — equipment, compliance, bookings, restock, all tasks — the late in the warning colour; the stale are the list's own row",
-    /<div className="flex flex-wrap gap-2 pt-3" role="group" aria-label="Also waiting">/.test(today)
+    /<div className="flex flex-wrap gap-x-2 gap-y-4 pt-4 pb-1" role="group" aria-label="Also waiting">/.test(today)
       && /className=\{`k-chip sm\$\{upkeepLate \? " warn" : ""\}`\} onClick=\{\(\) => setSheet\("upkeep"\)\}/.test(today)
       && /fold\("decide", [^\n]*\(\) => setSheet\("stale"\)\)/.test(today) && /onClick=\{\(\) => goPlanTab\("leads", \{ setSection \}\)\}/.test(today)
       && /onClick=\{\(\) => setSheet\("all"\)\} aria-label=\{`All tasks, \$\{s\.total\}`\}>All tasks · \{s\.total\} ›<\/button>/.test(today)
@@ -8381,7 +8440,9 @@ ok("no status = not active", PL.planActive({ plan: "pro", billing_status: null, 
     && /<div className="dv-sub">\{label\} · \{piles\[k\]\.length\}<\/div>/.test(pg));
   ok("events list: archived rows say which one, newest first",
     /events\.filter\(\(e\) => e\.archived_at\)\.sort\(newestFirst\)/.test(pg) && /<span className="ev-arch-when">\{evDate\(e\) \?\? "No date"\}<\/span>/.test(pg));
-  ok("events list: the light is the live flag and nothing else", /\{e\.is_live && <span className="ev-led" \/>\}/.test(pg) && !/^\s*<span className="ev-led" \/>/m.test(pg));
+  // 2026-12-16 (the readiness round): live is said once, by the kit's indicator, and only while it IS live (lib/eventLive) —
+  // the red light before the title and a stage badge reading "Live" beside it were two; a switch left on reads "Left on".
+  ok("events list: live is the kit's one indicator, in the stage's place, and only while live", /\{st === "live" \? <LiveBadge \/> : <span className="ev-badge stage"/.test(pg) && !/ev-led/.test(pg) && /\{staleLive && <span className="k-count soon">Left on<\/span>\}/.test(pg));
   ok("events list: one stage vocabulary — lib/eventRecord's words on the badge and the pills, no local list",
     !/const EVENT_STAGES = \[/.test(pg) && /\{stageLabel\(st\)\}<\/span>/.test(pg) && /\{stageLabel\(k\)\}<\/button>/.test(pg)
     && /const STAGE_COLOR: Record<EventStage, string>/.test(pg));
@@ -8391,7 +8452,7 @@ ok("no status = not active", PL.planActive({ plan: "pro", billing_status: null, 
   ok("route & vendors: no 'LOCATION 01' or 'VENDOR 02' either — the same header as an event's",
     !/`Location \$\{String\(index/.test(le) && !/`Vendor \$\{String\(index/.test(le) && !/\bindex: number\b/.test(le)
     && /dateLine\(startsAt \? etDayKey\(new Date\(startsAt\)\) : null, etToday\(\)\)/.test(le) && /vendorKindLabel\(vendor\?\.kind\)/.test(le)
-    && /\{isCur && <span className="ev-led" \/>\}/.test(le) && /timeRange\(startsAt, stop\?\.ends_at\)/.test(le));
+    && /\{isCur && <LiveBadge \/>\}/.test(le) && !/ev-led|ev-badge live/.test(le) && /timeRange\(startsAt, stop\?\.ends_at\)/.test(le));
   ok("route & vendors: nobody passes a position any more", !/<LocationEditor[^>]*\bindex=/.test(read("components/crew/LiveControl.tsx") + read("app/crew/page.tsx")));
 
   // ── Needs sorting ──
@@ -8406,8 +8467,8 @@ ok("no status = not active", PL.planActive({ plan: "pro", billing_status: null, 
     /\.so-id \.cp-id-t b,\.so-id \.cp-id-t span\{white-space:normal;overflow:visible/.test(cssP));
   ok("events list: a card's name wraps, and the five stages fit a 390px card (wrapping on a narrower one)",
     !/\.ev-title\{[^}]*nowrap/.test(cssP) && /\.ev-stage\{display:flex;flex-wrap:wrap;gap:5px 4px;/.test(cssP) && /className=\{`k-chip sm hue\$\{cur \? " on" : ""\}`\}/.test(read("app/crew/page.tsx")) && /\.k-chip\.sm\{min-height:28px;padding:4px 11px;/.test(cssP));
-  ok("card css: the light is drawn only as the live dot, and the hours read in sentence case",
-    /\.ev-led\{flex:0 0 auto;width:9px;height:9px;border-radius:50%;background:var\(--red\)/.test(cssP) && !/\.ev-card\.live \.ev-led\{/.test(cssP)
+  ok("card css: no light of the card's own — the kit's live dot — and the hours read in sentence case",
+    !/\.ev-led\{/.test(cssP) && /\.k-live \.livedot\{/.test(cssP)
     && /\.ev-sub\{font-family:var\(--sans\);font-weight:500;font-size:12px;color:var\(--cream-m\)/.test(cssP) && !/\.ev-sub\{[^}]*uppercase/.test(cssP));
 
   // ── the calendar ──
@@ -11192,11 +11253,12 @@ ok("no status = not active", PL.planActive({ plan: "pro", billing_status: null, 
     && /\.btn-sec\{background:transparent;color:var\(--cream\);border-color:var\(--line2\)\}/.test(g)
     && /data-surface=\{surface\}/.test(read("components/AppShell.tsx")));
   ok("buttons: quiet is gold words and destructive red words, each 44 to the thumb without moving the layout",
-    /:is\(\.btn-ter,\.btn-del\)\{display:inline-flex;[^}]*min-height:44px;padding:12px 4px;margin:-10px -4px;/.test(g) && /\.btn-ter\{color:var\(--gold2\)\}/.test(g)
+    /:is\(\.btn-ter,\.btn-del\)\{display:inline-flex;[^}]*min-height:44px;min-width:44px;padding:12px 4px;margin:-10px -4px;/.test(g) && /\.btn-ter\{color:var\(--gold2\)\}/.test(g)
     && /\.btn-del\{color:var\(--red-h\)\}/.test(g) && /\.app\.crew-day \.btn-del\{color:var\(--red-onLight\)\}/.test(g));
-  ok("buttons: compact is 36pt with 15pt words and its reach is 44 (4pt above and below)",
-    /\.btn-sm\{position:relative;min-height:var\(--btn-h-sm\);padding:6px 14px;border-radius:var\(--r-lg\);font-size:15px\}/.test(g)
-    && /\.btn-sm::after\{content:"";position:absolute;left:0;right:0;top:-4px;bottom:-4px\}/.test(g));
+  // DUO 47 (2026-12-16): 44 by 44 — at least 44 wide, and 6pt above and below (a neighbour's reach can take a point or two).
+  ok("buttons: compact is 36pt with 15pt words, at least 44 wide, and its reach is past 44 (6pt above and below)",
+    /\.btn-sm\{position:relative;min-height:var\(--btn-h-sm\);min-width:44px;padding:6px 14px;border-radius:var\(--r-lg\);font-size:15px\}/.test(g)
+    && /\.btn-sm::after\{content:"";position:absolute;left:0;right:0;top:-6px;bottom:-6px\}/.test(g));
   ok("buttons: every one dims and settles under the finger, a disabled one is dimmed and a dimmed primary does not glow",
     /:is\(\.btn-pri,\.btn-sec,\.btn-ter,\.btn-del\):active:not\(:disabled\)\{opacity:\.7\}/.test(g) && /:is\(\.btn-pri,\.btn-sec\):active:not\(:disabled\)\{transform:scale\(\.97\)\}/.test(g)
     && /:is\(\.btn-pri,\.btn-sec,\.btn-ter,\.btn-del\):disabled\{opacity:\.45;cursor:default\}\s*\.btn-pri:disabled\{box-shadow:none\}/.test(g));
@@ -11251,9 +11313,9 @@ ok("no status = not active", PL.planActive({ plan: "pro", billing_status: null, 
   const g = read("app/globals.css");
   ok("chips: one chip — 36pt with 15pt semibold words on a wash of the surface's own ink, a capsule, and 44 to the thumb",
     /\.k-chip\{position:relative;display:inline-flex;[^}]*min-height:36px;padding:6px 14px;border:0;border-radius:var\(--r-pill\);background:color-mix\(in srgb, var\(--cream\) 8%, transparent\);color:var\(--cream\);font-family:var\(--sans\);font-weight:600;font-size:15px;[^}]*text-transform:none;/.test(g)
-    && /\.k-chip::after\{content:"";position:absolute;inset:-4px 0\}/.test(g));
+    && /\.k-chip::after\{content:"";position:absolute;left:0;right:0;top:50%;height:max\(100%,44px\);transform:translateY\(-50%\)\}/.test(g));   // DUO 47: centred, 44 tall, whatever the chip's size
   ok("chips: the small one is 28pt with 13pt words, and still 44 to the thumb",
-    /\.k-chip\.sm\{min-height:28px;padding:4px 11px;gap:4px;font-size:13px\}/.test(g) && /\.k-chip\.sm::after\{inset:-8px 0\}/.test(g));
+    /\.k-chip\.sm\{min-height:28px;padding:4px 11px;gap:4px;font-size:13px\}/.test(g) && /\.k-chip::after\{content:"";position:absolute;left:0;right:0;top:50%;height:max\(100%,44px\);transform:translateY\(-50%\)\}/.test(g) && !/\.k-chip\.sm::after\{/.test(g));
   ok("chips: the chosen one fills — gold, as the segmented control's — or its tone's colour, in the surface's dark ink; a colour from the data keeps a dark ink in both looks",
     /\.k-chip\.on\{background:var\(--k-tone,var\(--gold2\)\);color:var\(--k-on,var\(--char\)\)\}/.test(g)
     && /\.k-chip\.ok\{--k-tone:var\(--tone-ok\)\}/.test(g) && /\.k-chip\.warn\{--k-tone:var\(--tone-warn\)\}/.test(g) && /\.k-chip\.crit\{--k-tone:var\(--tone-crit\)\}/.test(g)
@@ -11277,7 +11339,7 @@ ok("no status = not active", PL.planActive({ plan: "pro", billing_status: null, 
   ok("icon buttons: switched on it fills gold; the one that sends or adds is the surface's primary; .glass sits on a photo; .lg is the regular button's height",
     /\.k-icon-btn:disabled\{opacity:\.45;cursor:default\}/.test(g) && /\.k-icon-btn\.on\{background:var\(--gold2\);color:var\(--char\)\}/.test(g)
     && /\.k-icon-btn\.pri\{background:var\(--red\);color:#fff\}/.test(g) && /\[data-surface="console"\] \.k-icon-btn\.pri\{background:var\(--gold\);color:var\(--char2\)\}/.test(g)
-    && /\.k-icon-btn\.lg\{width:var\(--btn-h\);height:var\(--btn-h\)\}/.test(g) && /\.k-icon-btn\.glass\{background:color-mix\(in srgb, #000 45%, transparent\);/.test(g));
+    && /\.k-icon-btn\.lg\{width:var\(--btn-h\);height:var\(--btn-h\)\}/.test(g) && /\.k-icon-btn\.glass\{width:44px;height:44px;background:color-mix\(in srgb, #000 45%, transparent\);/.test(g));
   ok("icon buttons: a floated one is placed with both classes, so the kit's own position:relative never wins (the quick-actions button, a photo's arrows, /built's Back)",
     /\.k-icon-btn\.qd-fab\{position:absolute;right:16px;bottom:16px;/.test(g) && /\.k-icon-btn\.studio-nav\{position:absolute;top:calc\(50% - 14px\);z-index:2\}/.test(g)
     && /\.k-icon-btn\.built-back\{position:fixed;/.test(g));
@@ -11435,10 +11497,10 @@ ok("no status = not active", PL.planActive({ plan: "pro", billing_status: null, 
     && /className=\{`k-chip\$\{out \? " crit on" : ""\}`\} onClick=\{\(\) => flip\(p\)\} aria-pressed=\{out\}/.test(read("components/EightySix.tsx"))
     && /\{out \? <s>\{p\.name\}<\/s> : p\.name\}/.test(read("components/EightySix.tsx")));
   ok("recipes: a row of chips that scrolls keeps their 44 — 8px above and below inside the scroll, the row where it stood (Plan's pages, Studio's filters, the flyer's styles)",
-    /\.subnav\{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:8px 0;margin:-6px 0 4px;/.test(g) && /\.rf-tpls\{display:flex;gap:6px;overflow-x:auto;padding:8px 0;margin:-8px 0 5px;/.test(g)
-    && /\.k-chip\.sm::after\{inset:-8px 0\}/.test(g));
+    /\.subnav\{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:9px 0;margin:2px 0 4px;/.test(g) && /\.rf-tpls\{display:flex;gap:6px;overflow-x:auto;padding:8px 0;margin:-8px 0 5px;/.test(g)
+    && /\.k-chip::after\{content:"";position:absolute;left:0;right:0;top:50%;height:max\(100%,44px\);transform:translateY\(-50%\)\}/.test(g));
   ok("recipes: Studio's six views are chips that wrap — every one in sight on a phone — in a tab list, each a tab, the chosen one selected; New piece keeps its line",
-    /<div className="flex flex-wrap gap-2 min-w-0" role="tablist" aria-label="View" onKeyDown=\{[^\n]*\}>\s*\{STUDIO_VIEWS\.map\(\(x, i\) => \(\s*<button key=\{x\.key\} type="button" role="tab" aria-selected=\{view === x\.key\} id=\{segTabId\("studio-view", x\.key\)\} aria-controls="studio-view" tabIndex=\{rovingTab\(i, [^\n]*\)\} className=\{`k-chip sm\$\{view === x\.key \? " on" : ""\}`\}/.test(read("components/Studio.tsx"))
+    /<div className="flex flex-wrap gap-x-2 gap-y-4 min-w-0" role="tablist" aria-label="View" onKeyDown=\{[^\n]*\}>\s*\{STUDIO_VIEWS\.map\(\(x, i\) => \(\s*<button key=\{x\.key\} type="button" role="tab" aria-selected=\{view === x\.key\} id=\{segTabId\("studio-view", x\.key\)\} aria-controls="studio-view" tabIndex=\{rovingTab\(i, [^\n]*\)\} className=\{`k-chip sm\$\{view === x\.key \? " on" : ""\}`\}/.test(read("components/Studio.tsx"))
     && /className="btn-pri btn-sm shrink-0" onClick=\{\(\) => create\(\)\}/.test(read("components/Studio.tsx")));
   ok("recipes: filters are not tabs — Studio's and the flyer studio's rows are groups of chips, each chosen one pressed",
     (read("components/Studio.tsx").match(/<div className="subnav" role="group" aria-label="Filter">/g) || []).length === 2
@@ -11679,7 +11741,7 @@ ok("no status = not active", PL.planActive({ plan: "pro", billing_status: null, 
     /\{somewhereLive\(here\) && \(\s*<Segmented kind="choice"/.test(tp) && /const narrowed = scope === "here" && somewhereLive\(here\);/.test(tp)
     && /narrowed \? all\.filter\(\(o\) => isHere\(o, here\)\) : all/.test(tp) && /\{elsewhere > 0 && \(/.test(tp) && /onClick=\{\(\) => setPassScope\("all"\)\}>Show all<\/button>/.test(tp));
   ok("pass here: where the truck sells is read when the Pass opens and when the feed returns, and the feed's own changes move it — never a read per GPS ping",
-    /setHere\(\(h\) => hereAfter\(h, "live_status", p\)\)/.test(hk) && /setHere\(\(h\) => hereAfter\(h, "events", p\)\)/.test(hk) && /readHereNewest\(async \(\) => \(supabase \? readHere\(supabase\) : null\), \(r\) => \{/.test(hk));
+    /setHere\(\(h\) => hereAfter\(h, "live_status", p\)\)/.test(hk) && /setHere\(\(h\) => hereAfter\(h, "events", p\)\)/.test(hk) && /readHereNewest\(async \(\) => \(supabase \? readHere\(supabase, await readMyTenant\(supabase\)\) : null\), \(r\) => \{/.test(hk));
 
   // ── at arm's length: the board's layout is the Pass's own width ──
   const tw = read("app/tailwind.css"), gl = read("app/globals.css");
@@ -12217,7 +12279,7 @@ ok("no status = not active", PL.planActive({ plan: "pro", billing_status: null, 
     /className=\{`dops-prog min-h-11\$\{allDone \? " done" : ""\}`\}/.test(drop) && /<button type="button" className="min-h-11" onClick=\{queueBrew\}/.test(drop)
       && /<button type="button" className="dops-prog min-h-11" onClick=\{\(\) => setListOpen\(!showList\)\}/.test(del)
       && /<a className="dops-nav min-h-11"/.test(del) && (del.match(/<a className="dops-tel min-h-11"/g) || []).length === 2
-      && /className=\{`dops-batchsel min-h-11\$\{o\.batch_id \? " set" : ""\}`\}/.test(del) && /<input className="min-h-11" inputMode="numeric"/.test(del)
+      && /className=\{`dops-batchsel min-h-11\$\{o\.batch_id \? " set" : ""\}`\}/.test(del) && /<input className="min-h-11 min-w-24" inputMode="numeric"/.test(del)
       && /<select className="min-h-11" value=\{whose\}/.test(del) && /className="k-chip sm min-w-11"/.test(del) && /<Link className="dops-driver-link min-h-11" href="\/driver">/.test(del)
       && (off.match(/<button type="button" className="min-h-11 min-w-11" onClick=\{\(\) => setEmpties/g) || []).length === 2);
   ok("dispatch: states in words — paid or unpaid per porch (no bare check), not home and late said, an office stop's not delivered and late said, and one that was not delivered can be reopened",
@@ -12663,12 +12725,12 @@ ok("no status = not active", PL.planActive({ plan: "pro", billing_status: null, 
   // REACH (approved item 6) — every target 44 points, and VoiceOver names that say what a control does.
   ok("reach: a status row is 52 points, its line a 44-point button, its action the kit's compact button (36 points reaching 44)",
     /<div className="flex items-center gap-2 pr-3 min-h-13">/.test(row) && /className="flex flex-1 min-w-0 items-center gap-2\.5 self-stretch min-h-11 /.test(row)
-      && /\.btn-sm::after\{content:"";position:absolute;left:0;right:0;top:-4px;bottom:-4px\}/.test(rd("app/globals.css")) && /\.btn-sm\{position:relative;min-height:var\(--btn-h-sm\)/.test(rd("app/globals.css"))
+      && /\.btn-sm::after\{content:"";position:absolute;left:0;right:0;top:-6px;bottom:-6px\}/.test(rd("app/globals.css")) && /\.btn-sm\{position:relative;min-height:var\(--btn-h-sm\)/.test(rd("app/globals.css"))
       && (compact.match(/<Button [^>]*\bcompact\b/g) || []).length >= 6 && !/<button(?![^>]*(min-h-11|hit-y-44))[^>]*>/.test(compact.replace(/<Button\b/g, "<Kit")));
   ok("reach: the venue link is a whole row — no inline record link in the truck's row — and the kit's list rows and quiet buttons are 44 points or more",
     (compact.match(/<RecordLink /g) || []).length === 1 && /<RecordLink kind="stop" id=\{named\.id\} className="[^"]*\bmin-h-11\b/.test(compact)
       && /\.k-row\{display:flex;align-items:center;gap:16px;padding:15px 0;/.test(rd("app/globals.css"))
-      && /:is\(\.btn-ter,\.btn-del\)\{display:inline-flex;align-items:center;gap:6px;min-height:44px;/.test(rd("app/globals.css")));
+      && /:is\(\.btn-ter,\.btn-del\)\{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;/.test(rd("app/globals.css")));
   ok("reach: VoiceOver hears what each control does — the row's state and where a tap goes, Go live's stop, Phones' purpose",
     /tapLabel=\{failed \? `\$\{says\.text\}\. Tries again\.` : `\$\{says\.text\}\. \$\{open \? "Hides" : "Shows"\} the stop, the map dot and the stops list\.`\}/.test(compact)
       && /aria-label=\{`Go live at \$\{stopName\(nextStop\)\}/.test(compact) && /aria-label=\{tapLabel\} aria-expanded=\{expanded\}/.test(row)

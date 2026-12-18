@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useMinute } from "@/lib/useMinute";
 import { supabase } from "@/lib/supabase";
 import { useAppStable } from "@/components/AppProvider";
-import Icon from "@/components/Icon";
 import FieldOpSheet from "@/components/FieldOpSheet";
 import InputSheet from "@/components/InputSheet";
 import type { Stop, Vendor } from "@/lib/db";
@@ -24,6 +23,7 @@ import { useLongPress, type MenuItem } from "@/components/LongPress";
 import Button from "../Button";
 import { anyTable } from "@/lib/dbTypes";
 import { failureWords, plainFailure } from "@/lib/failureWords";
+import { LiveBadge } from "@/components/kit";
 
 // LOCATION EDITOR — the address / pin / vendor-link row for a stop or a vendor place.
 //
@@ -177,15 +177,13 @@ export function LocationEditor({ kind, row, open, onToggle, onChanged, onArchive
           onSaved={() => { setEditFacts(false); onChanged(); }} onOpenPrep={onOpenPrep} />
       )}
       <button {...press.bind} className={`ev-head${kind === "stop" ? " pressable" : ""}`} onClick={onToggle} aria-expanded={open}>
-        {/* The light is the live flag and nothing else (an empty ring read as a checkbox). */}
-        {isCur && <span className="ev-led" />}
         <span className="ev-head-main">
           {tag && <span className="ev-tag">{tag}</span>}
           <span className="ev-title">{displayName || (kind === "stop" ? "Untitled location" : "Untitled vendor")}</span>
           <span className="ev-sub">{sub || "Tap to set up"}</span>
         </span>
         <span className="ev-head-badges">
-          {isCur && <span className="ev-badge live"><Icon name="dot" /> Live</span>}
+          {isCur && <LiveBadge />}   {/* the one live indicator (components/kit) — it was a red dot here AND a red tag beside it */}
           <span className="ev-chev">›</span>
         </span>
       </button>
@@ -206,7 +204,7 @@ export function LocationEditor({ kind, row, open, onToggle, onChanged, onArchive
             >
               <span className="ev-golive-dot" />
               <span>{isCur ? (onGoOffline ? "Live here now — tap to take the truck offline" : "Live here now — guests see this location") : "Go live at this location"}</span>
-              <span className="ev-golive-state">{isCur ? (onGoOffline ? "END" : "LIVE") : "GO"}</span>
+              <span className="ev-golive-state">{isCur ? (onGoOffline ? "End" : "Live") : "Go"}</span>
             </button>
           )}
 

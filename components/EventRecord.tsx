@@ -18,6 +18,8 @@ import {
 import { evDate, evTime } from "@/lib/dates";
 import { MARKET_LABEL, isMarket } from "@/lib/markets";
 import { failureWords } from "@/lib/failureWords";
+import { eventIsLiveNow, eventIsStaleLive, eventLiveState, eventOpensWords } from "@/lib/eventLive";
+import EndEventLine from "./crew/EndEventLine";
 
 // ONE EVENT, WHOLE (0314).
 //
@@ -178,10 +180,14 @@ export default function EventRecord({ eventId, onClose }: { eventId: string; onC
                   and nothing happened; behind the tap there now has to be the day itself. The live
                   switch lived only in a folded panel at the foot of Live Ops, and an event could be
                   wrapped only once the date had passed — never the night it ended. */}
+              {/* A switch left on past the last day (lib/eventLive): when it ended, and End event for whoever can. */}
+              {eventIsStaleLive(e) && (
+                <EndEventLine e={e} busy={busy} onEnd={can.admin ? () => run(() => setEventLive(sb, eventId, false), "Event ended — sales no longer track to it") : undefined} />
+              )}
               {Number(e.days_away) === 0 && e.stage !== "done" && can.admin && (
                 <div className="cp-block evr-today">
-                  <div className="cp-block-h"><span>Today</span><b>{e.is_live ? "Live" : "Not live"}</b></div>
-                  {!e.is_live && <p className="cp-line dim">Card sales only count toward an event while it&apos;s live.</p>}
+                  <div className="cp-block-h"><span>Today</span><b>{eventIsLiveNow(e) ? "Live" : eventLiveState(e) === "early" ? eventOpensWords(e) : "Not live"}</b></div>
+                  {!eventIsLiveNow(e) && <p className="cp-line dim">Card sales only count toward an event while it&apos;s live — from its start time on its day.</p>}
                   {wrapping && !sorted.some((g) => gapWaysOut(g.gap).includes("wrap")) ? (
                     <NoteBox value={note ?? e.recap ?? ""} onChange={setNote} busy={busy} autoFocus actions={[
                       { label: "Mark done", primary: true, onClick: () => run(() => wrapOwner(sb, { kind, id: eventId, recap: note ?? e.recap ?? "" }), "Event wrapped — nice work") },
@@ -189,7 +195,7 @@ export default function EventRecord({ eventId, onClose }: { eventId: string; onC
                     ]} />
                   ) : (
                     <WayButtons ways={[
-                      e.is_live
+                      eventLiveState(e) !== "off"
                         ? { label: "Take it offline", busy, onClick: () => run(() => setEventLive(sb, eventId, false), "Taken offline") }
                         : { label: "Make it live", busy, onClick: () => run(() => setEventLive(sb, eventId, true), "Event is live — sales now track to it") },
                       { label: "It's over — wrap it up", busy, onClick: () => { setNote(e.recap ?? ""); setWrapping(true); } },
@@ -248,7 +254,7 @@ export default function EventRecord({ eventId, onClose }: { eventId: string; onC
                   {e.power_available === true ? "Power on site" : e.power_available === false ? "No power" : "Power unknown"}
                   {" · "}
                   {e.water_available === true ? "water on site" : e.water_available === false ? "no water" : "water unknown"}
-                  {e.is_live ? " · flagged live" : ""}
+                  {eventIsStaleLive(e) ? " · still switched on" : eventIsLiveNow(e) ? " · live" : ""}
                   {e.member_only ? " · members only" : ""}
                 </p>
               </div>

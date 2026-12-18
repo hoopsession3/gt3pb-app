@@ -102,7 +102,7 @@ export default function CraftScreen() {
       </div>
 
       {/* CLOSE */}
-      <div className="craft-close">
+      <div className="craft-close" data-region="The close">   {/* its own screenful at the foot of the page: one primary here, one at the top (DUO 45) */}
         <EditableCopy k="craft.close_line" value={t("craft.close_line")} as="p" className="craft-close-line" />
         <div className="craft-cta">
           {/* CTA text stays plain — inside real <button>s, same nested-interactive rule as the menu

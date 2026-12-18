@@ -14,6 +14,7 @@ import { useCrew, crewLabel } from "@/components/useCrew";
 import { useConfirm } from "@/components/ConfirmSheet";
 import { useChanged } from "@/lib/useChanged";
 import { useRealtimeTable } from "@/lib/realtime";
+import { eventIsLiveNow } from "@/lib/eventLive";
 
 // TASKSHEET (the sheet itself; the provider that opens it is components/TaskSheet.tsx and loads
 // this file on first open — a task sheet is staff/member UI and rides in no guest's bundle).
@@ -32,7 +33,7 @@ type AllTask = {
   source: TaskSource; id: string; title: string | null; assignee: string | null;
   due: string | null; done: boolean; done_at: string | null; created_at: string | null;
   critical: boolean | null; category: string | null; due_at: string | null; warn: boolean | null;
-  op_kind: string | null; op_name: string | null; op_is_live: boolean | null;
+  op_kind: string | null; op_name: string | null; op_is_live: boolean | null; op_day?: string | null; op_plan_days?: number | null; op_start_time?: string | null; event_id?: string | null;
   goal_title: string | null; meeting_note_title: string | null; goal_id: string | null;
   initiative_id: string | null; initiative_title: string | null; initiative_emoji: string | null;
 };
@@ -68,7 +69,15 @@ export default function TaskSheetBody({ id, source, onClose }: { id: string; sou
       if (e2) throw new Error(e2.message);
       prepRow = (e as Prep) ?? null;
     }
-    return { t: data as AllTask, prep: prepRow };
+    // A switched-on event's length (lib/eventLive): all_tasks carries its day, not its plan_days — day 2 of a two-day
+    // event is still live. One small read, only then; unread, it counts as one day, as before.
+    const t = data as AllTask;
+    if (t.op_is_live && t.event_id) {
+      const { data: ev } = await supabase.from("events").select("plan_days, start_time").eq("id", t.event_id).maybeSingle();
+      t.op_plan_days = (ev as { plan_days: number | null } | null)?.plan_days ?? null;
+      t.op_start_time = (ev as { start_time: string | null } | null)?.start_time ?? null;
+    }
+    return { t, prep: prepRow };
   }, [id, source]);
   const board = useAsyncData(loader, [id, source]);
   const { reload } = board;
@@ -147,7 +156,7 @@ export default function TaskSheetBody({ id, source, onClose }: { id: string; sou
             {(t.op_name || t.goal_title || t.meeting_note_title || t.initiative_title) && (
               <div className="tsheet-ctx">
                 {t.initiative_title && <span>{t.initiative_emoji || <Icon name="target" />} {t.initiative_title}</span>}
-                {t.op_name && <span>{OP_ICON[t.op_kind ?? ""] ?? "•"} {t.op_name}{t.op_is_live ? " · 🔴 live" : ""}</span>}
+                {t.op_name && <span>{OP_ICON[t.op_kind ?? ""] ?? "•"} {t.op_name}{eventIsLiveNow({ is_live: t.op_is_live, day: t.op_day ?? null, plan_days: t.op_plan_days ?? null, start_time: t.op_start_time ?? null }) ? " · Live" : ""}</span>}
                 {/* WAS BROKEN, silently. This pushed "/crew?section=goals" — the section parameter is
                     `s`, not `section` (OperatorNav), and "goals" is not one of the sections; goals
                     live under Command. So tapping a goal name from a task landed you on My Day with

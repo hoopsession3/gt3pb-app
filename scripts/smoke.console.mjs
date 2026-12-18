@@ -28,6 +28,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { createRequire } from "node:module";
 import { startFakebase } from "./fixtures/fakebase.mjs";
 import { seedConsoleWorld, OWNER } from "./fixtures/consoleWorld.mjs";
+import { PRIMARIES } from "./fixtures/primaryActions.mjs";
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -168,6 +169,13 @@ const OUT = ".smoke-console";
 let pass = 0, fail = 0;
 const failures = [];
 const ok = (n, c, got) => { if (c) pass++; else { fail++; failures.push(n); console.log(`  ✗ ${n}${got !== undefined ? ` → ${typeof got === "string" ? got : JSON.stringify(got)}`.slice(0, 900) : ""}`); } };
+// EVERY SCREEN (2026-12-17, the DUO review): each section a lane opens (lib/streams) is one of SECTIONS — each is measured,
+// and held to one primary action a region, on every phone this runs.
+{
+  const named = new Set([...readFileSync("lib/streams.ts", "utf8").matchAll(/sections: \[([^\]]*)\]/g)].flatMap((m) => [...m[1].matchAll(/"([a-z-]+)"/g)].map((x) => x[1])));
+  const missing = [...named].filter((k) => !SECTIONS.includes(k));
+  ok(`every screen: every section a lane opens (${named.size}) is visited here`, named.size > 0 && missing.length === 0, missing);
+}
 
 // ── 1 · the build, against the stand-in ──────────────────────────────────────────────────────────────────────────────
 const ENV = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: DB_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY: ANON, GT3_DIST_DIR: DIST, NEXT_TELEMETRY_DISABLED: "1" };
@@ -221,6 +229,8 @@ if (!up) { console.log("CONSOLE ON PHONES: the server never came up"); process.e
 // ── 3 · what a phone shows ───────────────────────────────────────────────────────────────────────────────────────────
 // Run in the page. Everything visible, measured against the screen.
 const MEASURE = () => {
+  const TAP_MIN = 44;   // points — Apple HIG, DUO rule 47 (inside: this function runs in the page)
+  const modal = [...document.querySelectorAll("[aria-modal='true'], dialog[open]")].filter((d) => { const r = d.getBoundingClientRect(); return r.width > 0 && r.height > 0; }).pop() ?? null;
   const W = window.innerWidth;
   const vis = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none" && Number(s.opacity) > 0; };
   const name = (el) => {
@@ -233,7 +243,9 @@ const MEASURE = () => {
   };
   // A box that scrolls or clips sideways on purpose (a chip row, a table) holds what's past the edge.
   const heldBy = (el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const ox = getComputedStyle(p).overflowX; if (ox === "auto" || ox === "scroll" || ox === "hidden" || ox === "clip") return p; } return null; };
-  const inSheetOrHidden = (el) => !!el.closest("[aria-hidden='true'], [inert], dialog:not([open])");
+  // Hidden is not measured: behind aria-hidden or inert, in a closed dialog, or inside a closed <details> (all but its
+  // summary) — none of it can be seen or tapped. scripts/smoke.console.measure.test.mjs holds this to what it says.
+  const inSheetOrHidden = (el) => !!el.closest("[aria-hidden='true'], [inert], dialog:not([open]), details:not([open]) > :not(summary)");
   // The skip link waits off-screen until a keyboard focuses it (WCAG 2.4.1) — out of sight on purpose, not cut off.
   const srOnly = (el) => el.closest(".sr-only, .visually-hidden") || (el.matches(".skip-link") && document.activeElement !== el) || el.getBoundingClientRect().width <= 1;
   const all = [...document.querySelectorAll("body *")].filter((el) => !inSheetOrHidden(el) && vis(el) && !srOnly(el));
@@ -282,10 +294,16 @@ const MEASURE = () => {
     const tappable = el.matches("button, a[href], select, input:not([type=hidden]), [role=button], [role=tab], summary") || (el.matches("label[for]") && !!document.getElementById(el.htmlFor)?.matches("input[type=checkbox], input[type=radio]"));
     // A box or a dot inside its label is tapped by the label.
     const target = el.matches("input[type=checkbox], input[type=radio]") && el.closest("label") ? el.closest("label").getBoundingClientRect() : r;
-    // WCAG 2.2's target size (2.5.8, AA): 24 by 24 at least — a link inside a sentence excepted (it is as tall as its
-    // line, and the words around it are the spacing).
+    // 44 by 44 points (Apple's Human Interface Guidelines; DUO rule 47 — 2026-12-16: it was WCAG 2.5.8's 24, a floor, not
+    // the standard) — a link inside a sentence excepted (it is as tall as its line, and the words around it are the spacing).
     const inSentence = s.display === "inline" && [...(el.parentElement?.childNodes ?? [])].some((n) => n !== el && n.nodeType === 3 && n.textContent.trim().length > 2);
-    if (tappable && !el.disabled && !inSentence) taps.push({ h: Math.round(Math.min(target.height, target.width)), what: name(el), el });
+    // A fixture in the studio's room is a thing drawn to scale, moved by hand (direct manipulation, as in Freeform): its
+    // size is the room's, not a control's. Every one is also a 44pt row in the room's list (components/vision/
+    // FixturesInPlan) and reachable by keyboard — that row is the target held to 44.
+    const drawnToScale = el.closest("svg") && el.closest(".vz-plan, .vz-planbox");
+    // Behind an open modal (a sheet, the presenter) a control can't be touched at all — the modal's own are measured.
+    const behindModal = !!modal && !modal.contains(el);
+    if (tappable && !el.disabled && !inSentence && !drawnToScale && !behindModal) taps.push({ h: Math.round(Math.min(target.height, target.width)), what: name(el), el });
     if (ownText) texts.push({ px: parseFloat(s.fontSize), what: name(el) });
   }
   // Rows of a list line up: siblings of one kind (three or more, the same class) start their words at the same x —
@@ -309,12 +327,22 @@ const MEASURE = () => {
     }
   }
   // What a finger hits is not always the box: a control may reach past it (the kit's segments add 7px above and
-  // below with ::after). So a target under 24px is probed where it's drawn — how far up and down from its middle a
+  // below with ::after). So a target under 44pt is probed where it's drawn — how far up and down from its middle a
   // touch still lands on it.
   const sc = document.querySelector(".body"), keep = sc ? sc.scrollTop : 0;
-  for (const t of taps.filter((x) => x.h < 24)) {
+  for (const t of taps.filter((x) => x.h < TAP_MIN)) {
     t.el.scrollIntoView({ block: "center", inline: "nearest" });
     const rr = t.el.getBoundingClientRect(), x = rr.left + rr.width / 2, y = rr.top + rr.height / 2;
+    // A target a scroll can't bring on screen (inside a box that doesn't scroll the page) can't be probed by a touch:
+    // its reach is read from what draws it — its ::after, where the kit puts the reach — not counted as its bare box.
+    if (rr.bottom < 0 || rr.top > window.innerHeight || rr.right < 0 || rr.left > window.innerWidth) {
+      const a = getComputedStyle(t.el, "::after");
+      if (a.content && a.content !== "none" && a.position === "absolute") {
+        const ah = parseFloat(a.height) || 0, aw = parseFloat(a.width) || 0;
+        t.h = Math.round(Math.min(Math.max(rr.height, ah), Math.max(rr.width, aw)));
+      }
+      continue;
+    }
     const hits = (px, py) => { const at = document.elementFromPoint(px, py); return !!at && (at === t.el || t.el.contains(at) || (t.el.tagName === "INPUT" && at === t.el.closest("label"))); };
     let up = 0, down = 0, left = 0, right = 0;
     while (up < 30 && hits(x, y - up - 1)) up++;
@@ -324,7 +352,7 @@ const MEASURE = () => {
     if (hits(x, y)) t.h = Math.round(Math.min(up + down + 1, left + right + 1));
   }
   if (sc) sc.scrollTop = keep;
-  const small = taps.filter((t) => t.h < 24).map((t) => `${t.what.slice(0, 60)} (${t.h}px)`);
+  const small = taps.filter((t) => t.h < TAP_MIN).map((t) => `${t.what.slice(0, 60)} (${t.h}px)`);
   const OFF_SCALE = texts.filter((t) => ![11, 12, 13, 15, 16, 17, 20, 22, 28, 34].includes(t.px) && !/rdg-size|text-size-demo/.test(t.what)).map((t) => `${t.what.slice(0, 50)} (${t.px}px)`);
   const minTap = taps.reduce((a, t) => (t.h < a.h ? { h: t.h, what: t.what } : a), { h: 999, what: "" });
   const minText = texts.reduce((a, t) => (t.px < a.px ? t : a), { px: 999, what: "" });
@@ -363,6 +391,37 @@ async function longShot(page, path) {
   }
 }
 
+// What ONE SCREEN GRAMMAR reads off the painted page (see its checks below).
+const GRAMMAR = (section) => {
+  const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden"; };
+  const titles = [...document.querySelectorAll(".op-head-t")].filter(vis).map((el) => parseFloat(getComputedStyle(el).fontSize));
+  const strips = [...document.querySelectorAll(".mkpi")].filter(vis).map((el) => {
+    const tiles = [...el.querySelectorAll(":scope > .mkpi-tile")].filter(vis).map((t) => t.getBoundingClientRect());
+    return { n: tiles.length, rows: new Set(tiles.map((r) => Math.round(r.top))).size, tallest: Math.round(Math.max(0, ...tiles.map((r) => r.height))) };
+  }).filter((x) => x.n > 0 && x.n <= 4);
+  const tabsBad = [...document.querySelectorAll(".nav .tab .tl")].filter(vis).flatMap((el) => {
+    const cs = getComputedStyle(el);
+    return cs.textTransform === "uppercase" || el.scrollWidth > el.clientWidth + 1 ? [`${el.textContent} (${cs.textTransform}, ${el.scrollWidth}/${el.clientWidth})`] : [];
+  });
+  const liveWords = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const el = n.parentElement;
+    if (!el || !vis(el)) continue;
+    const shown = getComputedStyle(el).textTransform === "uppercase" ? n.textContent.toUpperCase() : n.textContent;
+    // "Live Ops" is a section's name, capitalised by its link — not a live indicator.
+    if (/\bLIVE\b(?! OPS)/.test(shown) && !el.closest("[data-live]")) liveWords.push(shown.trim().slice(0, 40));
+  }
+  const out = { titleMax: Math.max(0, ...titles), strips, tabsBad, liveWords: [...new Set(liveWords)] };
+  if (section === "prep") {
+    const card = [...document.querySelectorAll(".prep-card")].find((c) => /Holiday Market Pop-up/.test(c.textContent));
+    out.prep = { list: document.querySelectorAll(".prep-card").length > 0, detail: !!document.querySelector("#prep-target-details"),
+      staleCard: !card ? "missing" : card.querySelector("[data-live]") ? "live" : /Left on/.test(card.textContent) ? "ended" : "plain" };
+  }
+  if (section === "money") out.doors = [...document.querySelectorAll("[data-vision-doors] a[data-vision-door]")].map((a) => a.getAttribute("href"));
+  return out;
+};
+
 const IGNORE = [/Download the React DevTools/i, /ws:\/\/127\.0\.0\.1:54329|realtime|WebSocket/i, /Failed to load resource/i];
 const report = [];
 const browser = await chromium.launch(existsSync(CHROME) ? { executablePath: CHROME } : {});
@@ -377,7 +436,8 @@ try {
     await ctx.addInitScript(([k, v]) => { try { localStorage.setItem(k, v); localStorage.setItem("gt3-guide-seen", "1"); sessionStorage.setItem("gt3-splash-shown", "1"); } catch { /* */ } }, ["sb-127-auth-token", JSON.stringify(session())]);
     for (const s of SECTIONS) {
       if (only && !only.includes(s)) continue;
-      if (d.visitsOnly) continue;
+      // CONSOLE_DESK_SECTIONS=1: the sections on the iPads and desktops too (the readiness round's desktop audit).
+      if (d.visitsOnly && !process.env.CONSOLE_DESK_SECTIONS) continue;
       const page = await ctx.newPage();
       const errors = [];
       page.on("pageerror", (e) => errors.push(`pageerror: ${e.message.slice(0, 200)}`));
@@ -409,8 +469,40 @@ try {
       ok(`${tag} · nothing sideways: the page doesn't scroll left-right, nothing ends past the screen`, m.sideways <= 0 && m.pastN === 0, { sideways: m.sideways, past: m.past });
       ok(`${tag} · no word cut off by its box`, m.clippedN === 0, m.clipped);
       ok(`${tag} · a list's rows line up`, m.misalignedN === 0, m.misaligned);
-      ok(`${tag} · every tap target at least 24 by 24 (WCAG 2.5.8)`, m.small.length === 0, m.small.slice(0, 8));
+      ok(`${tag} · every tap target at least 44 by 44 (Apple HIG, DUO 47)`, m.small.length === 0, m.small.slice(0, 8));
       ok(`${tag} · type on the scale (11 12 13 15 16 17 20 22 28 34)`, m.offScale.length === 0, m.offScale);
+      // ONE SCREEN GRAMMAR (2026-12-16, DUO — docs/DESIGN-STANDARD.md 41–50), painted: the screen's title at
+      // most 22, a strip of numbers one row of short tiles, the tab bar's words in sentence case and whole, live said only
+      // by the kit's indicator — and on Readiness, an event switched on past its last day never live and offered its end;
+      // on Money (Business), the vision's doors.
+      const g = await page.evaluate(GRAMMAR, s).catch((e) => ({ error: e.message }));
+      ok(`${tag} · grammar: the screen's title at most 22`, !g.error && g.titleMax <= 22, g.error ?? g.titleMax);
+      ok(`${tag} · grammar: a strip of numbers is one row, each tile at most 80 tall`, !g.error && g.strips.every((x) => x.rows === 1 && x.tallest <= 80), g.strips);
+      ok(`${tag} · grammar: the tab bar's words are sentence case and whole`, !g.error && g.tabsBad.length === 0, g.tabsBad);
+      ok(`${tag} · grammar: "LIVE" is never written — the kit's indicator says it`, !g.error && g.liveWords.length === 0, g.liveWords);
+      const prim = await page.evaluate(PRIMARIES).catch((e) => [{ region: "error", n: 0, words: [e.message] }]);
+      ok(`${tag} · one primary action a region (DUO 45)`, prim.length === 0, prim);
+      if (s === "prep") {
+        ok(`${tag} · live is derived: Readiness opens on its list, not on an event switched on weeks ago`, !g.error && g.prep.list && !g.prep.detail, g.prep);
+        ok(`${tag} · live is derived: the stale event's card says it was left on, never live`, !g.error && g.prep.staleCard === "ended", g.prep);
+        // Opened, it says when it ended and offers its owner End event — and is never live (nothing is written here).
+        const card = page.locator(".prep-card", { hasText: "Holiday Market Pop-up" }).first();
+        if (await card.count()) {
+          await card.click().catch(() => {});
+          await page.waitForSelector("#prep-target-details", { timeout: 8000 }).catch(() => {});
+          await page.waitForTimeout(900);
+          const st = await page.evaluate(() => ({ stale: document.querySelector("[data-stale-live]")?.textContent?.trim() ?? null,
+            end: [...document.querySelectorAll("[data-stale-live] button")].map((b) => b.textContent.trim()), live: document.querySelectorAll("[data-live]").length,
+            title: parseFloat(getComputedStyle(document.querySelector(".adm-prep h1.op-head-t") ?? document.body).fontSize) }));
+          await page.screenshot({ path: `${OUT}/${d.key}/${s}-stale.png` }).catch(() => {});
+          ok(`${tag} · live is derived: opened, the November event says it ended and offers End event, and nothing on it is live`,
+            /^Ended .+still switched on/.test(st.stale ?? "") && st.end.includes("End event") && st.live === 0 && st.title <= 22, st);
+          await page.goto(`${BASE}/crew?s=${s}`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
+          await page.waitForTimeout(1500);
+        }
+      }
+      if (s === "money") ok(`${tag} · the vision's doors in Business: Roadmap, Plans, The store, Library, Links — each its tab's address`,
+        !g.error && JSON.stringify(g.doors) === JSON.stringify(["/vision", "/vision?tab=plans", "/vision?tab=store", "/vision?tab=library", "/vision?tab=links"]), g.doors);
       // Then every panel open — what's folded is still the screen a person opens (Catalog's merch, Settings' rows).
       const mark2 = fb.failures.length;
       const opened = await page.evaluate(async () => {
@@ -429,8 +521,10 @@ try {
         ok(`${tag} · ${opened} panels open · nothing sideways`, m2.sideways <= 0 && m2.pastN === 0, { sideways: m2.sideways, past: m2.past });
         ok(`${tag} · ${opened} panels open · no word cut off`, m2.clippedN === 0, m2.clipped);
         ok(`${tag} · ${opened} panels open · a list's rows line up`, m2.misalignedN === 0, m2.misaligned);
-        ok(`${tag} · ${opened} panels open · every tap target at least 24 by 24 (WCAG 2.5.8)`, m2.small.length === 0, m2.small.slice(0, 8));
+        ok(`${tag} · ${opened} panels open · every tap target at least 44 by 44 (Apple HIG, DUO 47)`, m2.small.length === 0, m2.small.slice(0, 8));
         ok(`${tag} · ${opened} panels open · type on the scale (11 12 13 15 16 17 20 22 28 34)`, m2.offScale.length === 0, m2.offScale);
+        const prim2 = await page.evaluate(PRIMARIES).catch((e) => [{ region: "error", n: 0, words: [e.message] }]);
+        ok(`${tag} · ${opened} panels open · one primary action a region (DUO 45)`, prim2.length === 0, prim2);
       }
       ok(`${tag} · no error on the page, panels open`, errors.length === 0, errors.slice(0, 3));
       const mm = m2 && !m2.error ? m2 : m;
@@ -626,7 +720,9 @@ try {
       ok(`${tag} · no error on the page`, errors.length === 0, errors.slice(0, 3));
       ok(`${tag} · nothing sideways`, m.sideways <= 0 && m.pastN === 0, { sideways: m.sideways, past: m.past });
       ok(`${tag} · no word cut off by its box`, m.clippedN === 0, m.clipped);
-      ok(`${tag} · every tap target at least 24 by 24 (WCAG 2.5.8)`, (m.small ?? []).length === 0, (m.small ?? []).slice(0, 8));
+      ok(`${tag} · every tap target at least 44 by 44 (Apple HIG, DUO 47)`, (m.small ?? []).length === 0, (m.small ?? []).slice(0, 8));
+      const primV = await page.evaluate(PRIMARIES).catch((e) => [{ region: "error", n: 0, words: [e.message] }]);
+      ok(`${tag} · one primary action a region (DUO 45)`, primV.length === 0, primV);
       await page.close();
     }
     await ctx.close();

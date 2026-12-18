@@ -213,7 +213,7 @@ export default function PrepBoard() {
                         return (
                           <div key={t.id} className={`pbd-row${t.critical ? " crit" : isOver(t) ? " over" : ""}`}>
                             <button type="button" className="pbd-check" onClick={() => done(t)} aria-label={`Mark done: ${t.label}`}><span /></button>
-                            <div className="pbd-main" role="button" tabIndex={0} style={{ cursor: "pointer" }}
+                            <div className="pbd-main min-h-11 justify-center" role="button" tabIndex={0} style={{ cursor: "pointer" }}
                               onClick={() => openTask(t.id, "event")}
                               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openTask(t.id, "event"); } }}
                               aria-label={`Open task: ${t.label}`}>

@@ -10,7 +10,7 @@ import { devicePref, useDevicePref } from "@/lib/devicePref";
 import { isNetworkError, saveSnapshot, readSnapshot, readQueue, OFFLINE_EVENT } from "@/components/offline";
 import { snapshotUsable } from "@/lib/offline";
 import {
-  readBoard, keepSame, snapDue, forTheSnapshot, mergeRow, feedState, readHere, hereAfter, scopeFrom, newOrderWords, newOrdersWords, outsideWords,
+  readBoard, keepSame, snapDue, forTheSnapshot, mergeRow, feedState, readHere, readMyTenant, hereAfter, scopeFrom, newOrderWords, newOrdersWords, outsideWords,
   holdMove, underHeld, heldFromQueue, heldKey,
   OPEN_CAP, NOWHERE, PASS_FEED_EVENT, type BoardDown, type Here, type Scope, type Held, type HeldKind,
 } from "@/lib/passBoard";
@@ -141,7 +141,7 @@ export function usePassBoard() {
   // Where the truck is selling now — read when the Pass opens and when the feed comes back; between those, the feed's own
   // changes say it (lib/passBoard hereAfter). A failed read keeps what the board had.
   const readHereNewest = useLatestRead();   // read, then set (R17), as the board's
-  const loadHere = useCallback(() => readHereNewest(async () => (supabase ? readHere(supabase) : null), (r) => {
+  const loadHere = useCallback(() => readHereNewest(async () => (supabase ? readHere(supabase, await readMyTenant(supabase)) : null), (r) => {
     if (r && !r.error) setHere((h) => (h.eventId === r.here.eventId && h.stopId === r.here.stopId ? h : r.here));
   }), [readHereNewest]);
   // Merge a single row into state (no refetch). Keeps recently-done; drops voids and
