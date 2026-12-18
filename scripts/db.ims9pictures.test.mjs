@@ -2,7 +2,7 @@
 // the link is reviewed and published; an edited picture doesn't reach a published link; a deleted one leaves it at once;
 // a turned-off link sends nothing; owners and admins only; one business can't hang a picture on another's plan; the
 // bytes must really be an image; a second run of 0478 changes nothing.
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { fullSchema } from "./fixtures/schema.full.mjs";
@@ -98,7 +98,10 @@ ok("a plan shows at most 8 pictures", !!(await add(OWNER)).error);
   let r; try { await q(`update public.vision_shares set published = jsonb_build_object('pad', $1::text) where id = $2`, [big, fresh.id]); r = "stored"; } catch (e) { r = e.message; }
   ok("a link's stored revision is capped at 12 MB", /too many pictures/.test(r), r.slice?.(0, 120)); }
 const before = JSON.stringify(await q(`select proname, pg_get_functiondef(p.oid) d from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and proname like 'vision_share_%' order by proname`));
-let rerun = null; try { await db.exec(M); } catch (e) { rerun = e.message; }
+// A later migration that wraps the same functions again (0485 wraps vision_share_payload/live as 0478 wrapped 0467/0472)
+// is re-run after it, in ledger order: a second run of the ledger from 0478 on changes nothing.
+const LATER = readdirSync(join(ROOT, "supabase/migrations")).filter((f) => /^\d{4}_.*\.sql$/.test(f) && f > "0478_" && /function public\.vision_share_(payload|live)\(/.test(readFileSync(join(ROOT, "supabase/migrations", f), "utf8"))).sort();
+let rerun = null; try { await db.exec(M); for (const f of LATER) await db.exec(readFileSync(join(ROOT, "supabase/migrations", f), "utf8")); } catch (e) { rerun = e.message; }
 ok("a second run of 0478 changes nothing", rerun === null && before === JSON.stringify(await q(`select proname, pg_get_functiondef(p.oid) d from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and proname like 'vision_share_%' order by proname`)), rerun);
 
 console.log(`0478 — A PLAN SHOWS ITS PICTURES (in Postgres): ${pass} passed, ${fail} failed`);
