@@ -39,13 +39,13 @@ export function Breadcrumbs({ root }: { root: string }) {
   const rootGo = crumbs[0]?.go; // root pops back to the section list (the outermost crumb's "up")
   return (
     <nav className="crumbs" aria-label="Breadcrumb">
-      {rootGo ? <button type="button" className="crumb-lk crumb-root" onClick={rootGo}>{root}</button> : <span className="crumb-root">{root}</span>}
+      {rootGo ? <button type="button" className="crumb-lk crumb-root min-h-11" onClick={rootGo}>{root}</button> : <span className="crumb-root">{root}</span>}
       {crumbs.map((c, i) => {
         const isLeaf = i === crumbs.length - 1;
         return (
           <span key={c.id} className="crumb">
             <em className="crumb-sep" aria-hidden>›</em>
-            {!isLeaf && c.go ? <button type="button" className="crumb-lk" onClick={c.go}>{c.label}</button> : <span aria-current={isLeaf ? "page" : undefined}>{c.label}</span>}
+            {!isLeaf && c.go ? <button type="button" className="crumb-lk min-h-11" onClick={c.go}>{c.label}</button> : <span aria-current={isLeaf ? "page" : undefined}>{c.label}</span>}
           </span>
         );
       })}
