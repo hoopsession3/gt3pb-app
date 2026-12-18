@@ -2,7 +2,7 @@
   "$snapshot": {
     "pulled_at": "2026-11-03T02:44:27.770Z",
     "project": "hmpxgomiiyjjxxxyzzbg",
-    "source": "sql fallback (pg_class/pg_attribute) — run on the migrations replayed to 0472, and checked equal to production's own answer (every relation's column set, order-free md5 24a09e1d…, 267 relations) on 2026-11-03; recipe_versions added 2026-11-23 the same way (pg_attribute on the migrations replayed to 0477), after 0476/0477 were applied and post-checked in production — not re-checked against production's own column answer; vision_plan_images added 2026-12-16 from production's own pg_attribute (read-only), 0478 being applied there; design_documents, design_revisions, design_references, design_renders, design_approvals (0481) and events.live_ended_at (0482) added 2026-12-18 the same way (pg_attribute on the migrations replayed to 0483), after 0481 and 0482 were applied in production (ledger 0482) — not re-checked against production's own column answer",
+    "source": "sql fallback (pg_class/pg_attribute) — run on the migrations replayed to 0472, and checked equal to production's own answer (every relation's column set, order-free md5 24a09e1d…, 267 relations) on 2026-11-03; recipe_versions added 2026-11-23 the same way (pg_attribute on the migrations replayed to 0477), after 0476/0477 were applied and post-checked in production — not re-checked against production's own column answer; vision_plan_images added 2026-12-16 from production's own pg_attribute (read-only), 0478 being applied there; design_documents, design_revisions, design_references, design_renders, design_approvals (0481) and events.live_ended_at (0482) added 2026-12-18 the same way (pg_attribute on the migrations replayed to 0483), after 0481 and 0482 were applied in production (ledger 0482) — not re-checked against production's own column answer; deal_facts, deal_models, deal_model_offerings, offerings, offering_items and event_tasks.opportunity_id (0485) added 2026-12-18 the same way (pg_attribute on the migrations replayed to 0485), after 0485 was applied in production (ledger 0485) — not re-checked against production's own column answer",
     "relations": 274,
     "columns": 3519
   },
@@ -846,6 +846,66 @@
     "email_norm",
     "vip_verified"
   ],
+  "deal_facts": [
+    "id",
+    "tenant_id",
+    "opportunity_id",
+    "kind",
+    "title",
+    "body",
+    "provenance",
+    "topic",
+    "status",
+    "due_on",
+    "url",
+    "role",
+    "email",
+    "phone",
+    "meeting_note_id",
+    "offering_id",
+    "sort",
+    "created_by",
+    "created_at",
+    "updated_at"
+  ],
+  "deal_model_offerings": [
+    "id",
+    "tenant_id",
+    "model_id",
+    "offering_id",
+    "mix_pct",
+    "sort",
+    "created_at"
+  ],
+  "deal_models": [
+    "id",
+    "tenant_id",
+    "opportunity_id",
+    "plan_id",
+    "label",
+    "kind",
+    "alternative",
+    "public_title",
+    "status",
+    "approved_at",
+    "approved_by",
+    "summary",
+    "hours",
+    "staffing",
+    "equipment",
+    "prep",
+    "expenses",
+    "terms",
+    "assumptions",
+    "projection",
+    "disclose",
+    "show_prices",
+    "design_ref",
+    "sort",
+    "created_by",
+    "created_at",
+    "updated_at"
+  ],
   "deals": [
     "id",
     "tenant_id",
@@ -1169,7 +1229,8 @@
     "goal_id",
     "origin_note_id",
     "initiative_id",
-    "field_op_id"
+    "field_op_id",
+    "opportunity_id"
   ],
   "events": [
     "id",
@@ -1872,6 +1933,31 @@
     "pay_schedule",
     "pay_method",
     "deductions"
+  ],
+  "offering_items": [
+    "id",
+    "tenant_id",
+    "offering_id",
+    "ref_kind",
+    "product_id",
+    "food_item_id",
+    "subscription_key",
+    "deal_id",
+    "qty",
+    "sort",
+    "created_at"
+  ],
+  "offerings": [
+    "id",
+    "tenant_id",
+    "name",
+    "family",
+    "blurb",
+    "status",
+    "sort",
+    "created_by",
+    "created_at",
+    "updated_at"
   ],
   "office_closed_dates": [
     "id",
