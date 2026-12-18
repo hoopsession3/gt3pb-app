@@ -32,7 +32,7 @@ Maturity terms: **production** means it's live on `main` and has its own checks.
 - **Recipes** with versions, publish and restore (0476 / 0477).
 - **Public menu** (`/menu`, `/api/menu`): the catalog's drinks, words and prices.
 
-## The deal workspace (branch `deal-pipeline`, migration 0485 held — prototype until it is applied)
+## The deal workspace (branch `deal-pipeline`; migration 0485 applied in production, ledger 0485, 2026-12-18)
 
 Business → Plan → Leads → a pipeline card → **Open the deal** (`/vision/deal?o=<opportunity>`, `components/deal/*`). One screen per opportunity, owners and admins:
 

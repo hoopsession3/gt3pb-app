@@ -199,5 +199,12 @@ ok("a document link is http(s) only", F.isDocUrl("https://example.com/a.pdf") &&
   const open = F.openByTopic([mk({}), mk({ topic: "pos", kind: "dependency" }), mk({ status: "done" }), mk({ kind: "decision", provenance: "confirmed" })]);
   ok("what's still open, by topic (questions, dependencies, anything unresolved)", JSON.stringify(open) === '[{"topic":"permitting","n":1},{"topic":"pos","n":1}]', open); }
 
+// ── 0485 is applied in production (the live ledger, 2026-12-18): out of the held list and the paste file, and no path kept
+// for before it — a deal's read that fails is a failure, said in plain words, not "the workspace arrives later". ──
+{ const { readFileSync } = await import("node:fs");
+  const rd = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  ok("0485 is in: not held, not in the paste file", !/0485_a_deal_is_worked_in_one_place\.sql/.test(rd("supabase/held.json")) && !/^--\s*(held: )?0485_\S*\.sql/m.test(rd("supabase/APPLY_ALL_PENDING.sql")));
+  ok("0485 is in: the deal reads plainly — no path kept for before it", !/arrives-with: 0485/.test(rd("lib/dealRead.ts")) && !/missing: true/.test(rd("lib/dealRead.ts")) && !/arrives with the next database update/.test(rd("components/deal/DealApp.tsx"))); }
+
 console.log(`DEAL PIPELINE — stages, planner, meeting reader, offerings, redaction: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

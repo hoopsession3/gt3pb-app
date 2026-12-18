@@ -73,25 +73,16 @@ export default function DealApp({ isOwner }: { isOwner: boolean }) {
         {(d) => d && (
           <>
             <DealHead d={d} onSaved={deal.reload} />
-            {d.missing ? (
-              <div className="vz-insp mpanel flex flex-col gap-2 p-3.5">
-                <b className="font-sans text-body">The deal&apos;s workspace arrives with the next database update</b>
-                <p className="vz-sub">Facts, operating models, the offering library and the proposal need migration 0485 (held until it&apos;s approved). The pipeline card works as before.</p>
-              </div>
-            ) : (
-              <>
-                {/* A choice of part, as the vision's own row is (a swipe on these screens edits fields and scrolls tables). */}
-                <Segmented label="This deal" kind="choice" value={tab} onChange={setTab}
-                  options={TABS.map((t) => ({ key: t, label: TAB_WORD[t] }))} />
-                <div id="deal-part" aria-label={TAB_WORD[tab]} className="flex flex-col gap-3">
-                  {tab === "deal" && <DealFacts d={d} onSaved={deal.reload} />}
-                  {tab === "models" && <DealModels d={d} vision={vision.data ?? null} isOwner={isOwner} onSaved={reloadAll} onPlan={() => setTab("planner")} />}
-                  {tab === "offerings" && <OfferingLibrary d={d} onSaved={deal.reload} />}
-                  {tab === "planner" && <DealPlanner d={d} onSaved={deal.reload} />}
-                  {tab === "proposal" && <DealProposal d={d} vision={vision.data ?? null} isOwner={isOwner} onOpenModels={() => setTab("models")} />}
-                </div>
-              </>
-            )}
+            {/* A choice of part, as the vision's own row is (a swipe on these screens edits fields and scrolls tables). */}
+            <Segmented label="This deal" kind="choice" value={tab} onChange={setTab}
+              options={TABS.map((t) => ({ key: t, label: TAB_WORD[t] }))} />
+            <div id="deal-part" aria-label={TAB_WORD[tab]} className="flex flex-col gap-3">
+              {tab === "deal" && <DealFacts d={d} onSaved={deal.reload} />}
+              {tab === "models" && <DealModels d={d} vision={vision.data ?? null} isOwner={isOwner} onSaved={reloadAll} onPlan={() => setTab("planner")} />}
+              {tab === "offerings" && <OfferingLibrary d={d} onSaved={deal.reload} />}
+              {tab === "planner" && <DealPlanner d={d} onSaved={deal.reload} />}
+              {tab === "proposal" && <DealProposal d={d} vision={vision.data ?? null} isOwner={isOwner} onOpenModels={() => setTab("models")} />}
+            </div>
           </>
         )}
       </AsyncSection>
