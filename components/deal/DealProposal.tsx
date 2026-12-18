@@ -116,7 +116,7 @@ export default function DealProposal({ d, vision, isOwner, onOpenModels }: { d: 
       {made && (
         <div className="vz-insp mpanel flex flex-col gap-1.5 p-3.5">
           <Said as="b" className="font-sans text-subhead">Published — the link is copied</Said>
-          <span className="vz-card-s break-all">{made}</span>
+          <span className="vz-card-s break-words">{made}</span>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn-sec btn-sm" onClick={() => { void navigator.clipboard.writeText(made).then(() => toast("Copied."), () => toast(made)); }}>Copy the link</button>
             <Link href="/vision?tab=links" className="btn-ter">Manage links</Link>
