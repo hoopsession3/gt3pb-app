@@ -144,7 +144,7 @@ async function seedDeal(db, run) {
   }
   // The library, by reference to the fixture catalog (whatever drinks the migrations seed) and one food item.
   const drinks = (await run("deal drinks", `select id, econ_key from public.products where tenant_id = $1 and active and price_cents > 0 order by sort limit 6`, [T1])).rows;
-  const bowl = (await run("deal bowl", `insert into public.food_items (name, category, status, summary, target_price_cents, price_source, tenant_id) values ('Fixture grain bowl', 'bowl', 'proposed', 'A stand-in bowl', 1400, 'a fixture target', $1) returning id`, [T1])).rows[0]?.id;
+  const bowl = (await run("deal bowl", `insert into public.food_items (name, category, status, summary, target_price_cents, price_source, tenant_id) values ('Fixture grain bowl', 'bowl', 'proposed', 'A stand-in bowl', 1400, 'fixture', $1) returning id`, [T1])).rows[0]?.id;
   const bar = (await run("deal service", `insert into public.deals (title, vendor_type, model, monthly_cents, line, active, tenant_id) values ('Event bar (fixture)', 'cafe', 'flat', 75000, 'private_event', true, $1) returning id`, [T1])).rows[0]?.id;
   const offering = async (name, family, blurb, parts) => {
     const id = (await run(`offering ${name}`, `insert into public.offerings (name, family, blurb, status, tenant_id) values ($1, $2, $3, 'ready', $4) returning id`, [name, family, blurb, T1])).rows[0]?.id;
