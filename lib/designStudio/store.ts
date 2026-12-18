@@ -13,12 +13,9 @@ type SB = SupabaseClient<Database>;
 export type DesignRow = { id: string; name: string; layout_id: string | null; plan_id: string | null; head_hash: string | null; updated_at: string };
 export type ReferenceRow = ReferenceInput & { id: string; created_at: string };
 export type Loaded = { revisions: (StoredRevision & { ok: boolean })[]; references: ReferenceRow[]; renders: (StudioRender & { camera: string | null; created_at: string })[]; approvals: Approval[] };
-// arrives-with: 0481 — every read and write here names 0481's tables; until it is applied each one fails, `missing` knows
-// that failure, and the studio says NOT_YET in place of the designs (The store above it is untouched).
+// 0481 is applied in production (the live ledger, 2026-12-18), so the "arrives with 0481" path went: a read or write that
+// fails here is a failure, said in plain words.
 // Publishing writes a plan picture (0478, applied in production — the live ledger, 2026-12-17); a write that fails says so in plain words.
-/** Said when the tables aren't there yet (0481 is held). */
-export const NOT_YET = "The design studio's records arrive with database change 0481 (held until it is approved).";
-export const missing = (m: string | undefined) => !!m && /design_|does not exist|schema cache/i.test(m);
 const DOC_COLS = "id, name, layout_id, plan_id, head_hash, updated_at";
 
 export async function listDesigns(sb: SB, layoutId: string): Promise<DesignRow[]> {
