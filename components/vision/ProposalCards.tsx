@@ -2,7 +2,7 @@
 
 import { money } from "@/lib/money";
 import { FAMILY_WORD } from "@/lib/offerings";
-import { MODEL_KIND_WORD, PROJECTION_WORD, type ProjectionKey, type PublicProposal } from "@/lib/dealProposal";
+import { MODEL_KIND_WORD, PROJECTION_WORD, toProposal, type ProjectionKey, type PublicProposal } from "@/lib/dealProposal";
 
 // A PROPOSAL, AS THE CUSTOMER SEES IT (0485) — one operating model on a link: what it is, when it's open, the menu, how
 // it's prepared, the partnership's terms, and only the figures and rows the owner chose to show. The same component draws
@@ -10,7 +10,10 @@ import { MODEL_KIND_WORD, PROJECTION_WORD, type ProjectionKey, type PublicPropos
 // the owner previews is what the partner reads. Nothing here can show what the answer doesn't carry.
 const fig = (k: string, v: number | null | undefined) => (v == null ? "—" : k === "margin_pct" ? `${v}%` : k === "breakeven_weeks" ? `${v} weeks` : k === "breakeven_units_day" ? `${v} a day` : k === "units_week" ? `${v.toLocaleString("en-US")} a week` : money(v));
 
-export function ProposalCard({ p, name, dark = false }: { p: PublicProposal; name?: string; dark?: boolean }) {
+export function ProposalCard({ p: sent, name, dark = false }: { p: PublicProposal; name?: string; dark?: boolean }) {
+  // The link's answer, read field by field (anything malformed is left out, never drawn as sent).
+  const p = toProposal(sent);
+  if (!p) return null;
   const ink = dark ? "vp-lede" : "vz-card-s";
   return (
     <div className="flex flex-col gap-2" aria-label={`${p.label}: the proposal`}>
@@ -54,7 +57,8 @@ export function ProposalCard({ p, name, dark = false }: { p: PublicProposal; nam
 }
 
 /** The proposals side by side — only what each one's answer carries; a row nobody shows isn't drawn. */
-export function ProposalCompare({ ps }: { ps: PublicProposal[] }) {
+export function ProposalCompare({ ps: sent }: { ps: PublicProposal[] }) {
+  const ps = sent.map(toProposal).filter((p): p is PublicProposal => !!p);
   const keys = (["revenue_week", "revenue_share_week", "startup_cents", "breakeven_weeks", "breakeven_units_day", "units_week", "contribution_week", "margin_pct", "ingredients_week", "labor_week", "recurring_week"] as ProjectionKey[])
     .filter((k) => ps.some((p) => k in p.projection));
   const rows: { label: string; cells: string[] }[] = [
